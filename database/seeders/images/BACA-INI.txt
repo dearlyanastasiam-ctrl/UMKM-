@@ -1,0 +1,22 @@
+FOTO PRODUK UNTUK SEEDER
+========================
+Taruh foto di folder ini dengan nama nomor sesuai urutan produk, lalu jalankan:
+
+    php artisan migrate:fresh --seed
+    php artisan storage:link
+
+Format: jpg / jpeg / png / webp (disarankan di bawah 2 MB).
+
+  1.jpg  -> Robusta Premium 250 gr        (cari: "biji kopi robusta")
+  2.jpg  -> Arabika Gayo 250 gr           (cari: "arabica coffee beans")
+  3.jpg  -> Kopi Bubuk Tubruk 200 gr      (cari: "kopi bubuk")
+  4.jpg  -> Es Kopi Susu Gula Aren        (cari: "es kopi susu gula aren")
+  5.jpg  -> Kopi Hitam Panas              (cari: "kopi hitam secangkir")
+  6.jpg  -> Cold Brew Botol 250 ml        (cari: "cold brew coffee bottle")
+  7.jpg  -> Tumbler Mekar Kopi 500 ml     (cari: "tumbler stainless")
+  8.jpg  -> French Press 350 ml           (cari: "french press coffee")
+
+Foto banner beranda (opsional): simpan sebagai public/images/hero.jpg
+Foto yang belum ada otomatis diganti ikon cangkir kopi.
+Catat sumber gambar di laporan. Untuk keamanan hak cipta, di Google Images pilih
+Tools -> Usage rights -> Creative Commons licenses.

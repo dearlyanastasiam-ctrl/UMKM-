@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Logo PT Mekar Kopi Nusantara">
+  <circle cx="60" cy="60" r="56" fill="#6f4e37"/>
+  <circle cx="60" cy="60" r="50" fill="none" stroke="#f3e5d0" stroke-width="2"/>
+  <path d="M46 30c-5-6 5-9 0-16M60 30c-5-6 5-9 0-16M74 30c-5-6 5-9 0-16" fill="none" stroke="#f3e5d0" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M30 82V48l15 20 15-26 15 26 15-20v34" fill="none" stroke="#f3e5d0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M36 98h48" stroke="#f3e5d0" stroke-width="4" stroke-linecap="round"/>
+</svg>
