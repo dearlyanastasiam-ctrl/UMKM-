@@ -1,80 +1,173 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', config('umkm.name'))</title>
-    <meta name="description" content="{{ config('umkm.tagline') }}">
-    <link rel="icon" href="{{ asset('images/logo.svg') }}" type="image/svg+xml">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'Sistem Keuangan UMKM')</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link href="{{ asset('css/site.css') }}" rel="stylesheet">
+    <link href="{{ asset('css/umkm.css') }}" rel="stylesheet">
+    @stack('styles')
 </head>
 <body>
-<nav class="navbar navbar-expand-md navbar-dark navbar-glass sticky-top">
-    <div class="container">
-        <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('home') }}">
-            <img src="{{ asset('images/logo.svg') }}" alt="Logo {{ config('umkm.name') }}">
-            <span class="brand-font fw-bold">{{ config('umkm.short') }}</span>
+@php
+    $user = auth()->user();
+    $initials = collect(explode(' ', $user->name ?? 'U'))
+        ->filter()
+        ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
+        ->take(2)
+        ->implode('');
+@endphp
+
+<!-- Sidebar Desktop -->
+<aside class="umkm-sidebar umkm-sidebar-desktop d-none d-lg-flex flex-column no-print">
+    <div class="p-3 border-bottom d-flex align-items-center gap-2">
+        <span class="umkm-brand-badge"><i class="bi bi-cash-coin"></i></span>
+        <div>
+            <div class="fw-bold text-success lh-sm">KeuanganUMKM</div>
+            <small class="text-muted" style="font-size: 0.74rem;">{{ $user->business_name ?: 'Manajemen Keuangan' }}</small>
+        </div>
+    </div>
+
+    <div class="p-3 flex-grow-1 overflow-auto">
+        <div class="text-uppercase text-muted fw-semibold mb-2 px-2" style="font-size: 0.7rem; letter-spacing: .08em;">Menu Utama</div>
+        <nav class="d-flex flex-column gap-1 mb-4">
+            <a href="{{ route('dashboard') }}" class="umkm-nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+                <i class="bi bi-speedometer2"></i> Beranda
+            </a>
+            <a href="{{ route('products.index') }}" class="umkm-nav-link {{ request()->routeIs('products.*') ? 'active' : '' }}">
+                <i class="bi bi-box-seam"></i> Produk &amp; Harga
+            </a>
+            <a href="{{ route('sales.index') }}" class="umkm-nav-link {{ request()->routeIs('sales.*') ? 'active' : '' }}">
+                <i class="bi bi-cart-check"></i> Catat Jualan
+            </a>
+            <a href="{{ route('transactions.create', ['type' => 'expense']) }}" class="umkm-nav-link {{ request()->routeIs('transactions.create') && request('type', 'expense') === 'expense' ? 'active' : '' }}">
+                <i class="bi bi-receipt-cutoff"></i> Catat Belanja &amp; Biaya
+            </a>
+            <a href="{{ route('transactions.index') }}" class="umkm-nav-link {{ request()->routeIs('transactions.index', 'transactions.edit') ? 'active' : '' }}">
+                <i class="bi bi-clock-history"></i> Riwayat Uang Masuk &amp; Keluar
+            </a>
+            <a href="{{ route('categories.index') }}" class="umkm-nav-link {{ request()->routeIs('categories.*') ? 'active' : '' }}">
+                <i class="bi bi-tags"></i> Kelompok Catatan
+            </a>
+            <a href="{{ route('reports.profit-loss') }}" class="umkm-nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}">
+                <i class="bi bi-file-earmark-bar-graph"></i> Laporan Untung Rugi
+            </a>
+        </nav>
+
+        @if ($user->isAdmin())
+            <div class="text-uppercase text-muted fw-semibold mb-2 px-2" style="font-size: 0.7rem; letter-spacing: .08em;">Administrasi</div>
+            <nav class="d-flex flex-column gap-1">
+                <a href="{{ route('users.index') }}" class="umkm-nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
+                    <i class="bi bi-people"></i> Kelola Pengguna
+                </a>
+            </nav>
+        @endif
+    </div>
+
+    <div class="p-3 border-top bg-light">
+        <a href="{{ route('profile.edit') }}" class="d-flex align-items-center gap-2 text-decoration-none text-dark mb-2">
+            <span class="rounded-circle bg-success text-white fw-bold d-inline-flex align-items-center justify-content-center" style="width: 36px; height: 36px; font-size: 0.82rem;">
+                {{ $initials }}
+            </span>
+            <div class="min-w-0">
+                <div class="fw-semibold text-truncate" style="font-size: 0.86rem;">{{ $user->name }}</div>
+                <div class="text-muted" style="font-size: 0.74rem;">{{ $user->isAdmin() ? 'Administrator' : 'Pemilik UMKM' }}</div>
+            </div>
         </a>
-        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-label="Menu">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="nav">
-            <ul class="navbar-nav ms-auto align-items-md-center gap-md-1 mt-2 mt-md-0">
-                <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('home')]) href="{{ route('home') }}">Beranda</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ route('home') }}#tentang">Tentang Kami</a></li>
-                <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('products.*')]) href="{{ route('products.index') }}">Produk</a></li>
-                <li class="nav-item ms-md-2">
-                    @auth
-                        <a class="btn btn-sm btn-light rounded-pill px-3" href="{{ route('admin.dashboard') }}"><i class="bi bi-speedometer2"></i> Panel Admin</a>
-                    @else
-                        <a class="btn btn-sm btn-outline-light rounded-pill px-3" href="{{ route('login') }}"><i class="bi bi-person"></i> Login Admin</a>
-                    @endauth
-                </li>
-            </ul>
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
+                <i class="bi bi-box-arrow-right me-1"></i> Keluar
+            </button>
+        </form>
+    </div>
+</aside>
+
+<!-- Sidebar Mobile Offcanvas -->
+<div class="offcanvas offcanvas-start d-lg-none no-print" tabindex="-1" id="mobileSidebar">
+    <div class="offcanvas-header border-bottom">
+        <div class="d-flex align-items-center gap-2">
+            <span class="umkm-brand-badge"><i class="bi bi-cash-coin"></i></span>
+            <span class="fw-bold text-success">KeuanganUMKM</span>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column justify-content-between">
+        <nav class="d-flex flex-column gap-1">
+            <a href="{{ route('dashboard') }}" class="umkm-nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="bi bi-speedometer2"></i> Beranda</a>
+            <a href="{{ route('products.index') }}" class="umkm-nav-link {{ request()->routeIs('products.*') ? 'active' : '' }}"><i class="bi bi-box-seam"></i> Produk &amp; Harga</a>
+            <a href="{{ route('sales.index') }}" class="umkm-nav-link {{ request()->routeIs('sales.*') ? 'active' : '' }}"><i class="bi bi-cart-check"></i> Catat Jualan</a>
+            <a href="{{ route('transactions.create', ['type' => 'expense']) }}" class="umkm-nav-link {{ request()->routeIs('transactions.create') ? 'active' : '' }}"><i class="bi bi-receipt-cutoff"></i> Catat Belanja &amp; Biaya</a>
+            <a href="{{ route('transactions.index') }}" class="umkm-nav-link {{ request()->routeIs('transactions.index', 'transactions.edit') ? 'active' : '' }}"><i class="bi bi-clock-history"></i> Riwayat Uang Masuk &amp; Keluar</a>
+            <a href="{{ route('categories.index') }}" class="umkm-nav-link {{ request()->routeIs('categories.*') ? 'active' : '' }}"><i class="bi bi-tags"></i> Kelompok Catatan</a>
+            <a href="{{ route('reports.profit-loss') }}" class="umkm-nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}"><i class="bi bi-file-earmark-bar-graph"></i> Laporan Untung Rugi</a>
+            @if ($user->isAdmin())
+                <a href="{{ route('users.index') }}" class="umkm-nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}"><i class="bi bi-people"></i> Kelola Pengguna</a>
+            @endif
+        </nav>
+        <div class="pt-3 border-top">
+            <a href="{{ route('profile.edit') }}" class="btn btn-outline-success btn-sm w-100 mb-2">Profil Usaha</a>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="btn btn-outline-secondary btn-sm w-100">Keluar</button>
+            </form>
         </div>
     </div>
-</nav>
+</div>
 
-<main>@yield('content')</main>
-
-<footer class="footer">
-    <div class="container">
-        <div class="row g-4">
-            <div class="col-md-5">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <img src="{{ asset('images/logo.svg') }}" alt="Logo" style="height:44px">
-                    <strong class="brand-font fs-5 text-white">{{ config('umkm.name') }}</strong>
-                </div>
-                <p class="small mb-0">{{ config('umkm.tagline') }}.</p>
-            </div>
-            <div class="col-6 col-md-3">
-                <h6 class="text-white">Menu</h6>
-                <ul class="list-unstyled small mb-0">
-                    <li><a href="{{ route('home') }}">Beranda</a></li>
-                    <li><a href="{{ route('home') }}#tentang">Tentang Kami</a></li>
-                    <li><a href="{{ route('products.index') }}">Produk</a></li>
-                </ul>
-            </div>
-            <div class="col-6 col-md-4">
-                <h6 class="text-white">Kontak</h6>
-                <ul class="list-unstyled small mb-0">
-                    <li><i class="bi bi-geo-alt"></i> {{ config('umkm.address') }}</li>
-                    <li><i class="bi bi-envelope"></i> <a href="mailto:{{ config('umkm.email') }}">{{ config('umkm.email') }}</a></li>
-                    <li><i class="bi bi-whatsapp"></i> <a href="https://wa.me/{{ config('umkm.phone') }}" target="_blank" rel="noopener">+{{ config('umkm.phone') }}</a></li>
-                </ul>
+<!-- Main Area -->
+<div class="umkm-main min-vh-100 d-flex flex-column">
+    <header class="umkm-topbar px-3 px-lg-4 py-3 d-flex flex-wrap align-items-center justify-content-between gap-2 no-print">
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">
+                <i class="bi bi-list fs-5"></i>
+            </button>
+            <div>
+                <h1 class="h5 mb-0 fw-bold text-dark">@yield('page-title', 'Beranda')</h1>
+                @hasSection('page-subtitle')
+                    <small class="text-muted">@yield('page-subtitle')</small>
+                @endif
             </div>
         </div>
-        <hr class="border-secondary mt-4">
-        <p class="small text-center mb-0">&copy; {{ date('Y') }} {{ config('umkm.name') }}. Semua hak dilindungi.</p>
-    </div>
-</footer>
 
-<a class="wa-float" href="https://wa.me/{{ config('umkm.phone') }}" target="_blank" rel="noopener" aria-label="Chat WhatsApp"><i class="bi bi-whatsapp"></i></a>
+        <div class="d-flex align-items-center gap-2">
+            @yield('page-actions')
+        </div>
+    </header>
+
+    <main class="p-3 p-lg-4 flex-grow-1">
+        @if (session('success'))
+            <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm no-print" role="alert">
+                <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm no-print" role="alert">
+                <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle-fill me-2"></i>Periksa kembali input Anda:</div>
+                <ul class="mb-0 ps-3 small">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+            </div>
+        @endif
+
+        @yield('content')
+    </main>
+
+    <footer class="px-4 py-3 border-top bg-white text-muted small d-flex justify-content-between no-print">
+        <span>Sistem Informasi Keuangan UMKM</span>
+    </footer>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ asset('js/umkm.js') }}"></script>
+@stack('scripts')
 </body>
 </html>

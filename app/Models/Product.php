@@ -2,46 +2,40 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
 
 class Product extends Model
 {
-    protected $fillable = ['category_id', 'name', 'slug', 'description', 'price', 'image'];
+    protected $fillable = ['user_id', 'name', 'sku', 'unit', 'price', 'cost_price', 'description', 'is_active'];
 
-    protected $casts = ['price' => 'integer'];
+    protected $casts = [
+        'price' => 'integer',
+        'cost_price' => 'integer',
+        'is_active' => 'boolean',
+    ];
 
-    /** Setiap produk milik satu kategori. */
-    public function category(): BelongsTo
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(Category::class);
+        return $this->belongsTo(User::class);
     }
 
-    /** Satu produk memiliki banyak testimoni. */
-    public function testimonials(): HasMany
+    public function saleItems(): HasMany
     {
-        return $this->hasMany(Testimonial::class);
+        return $this->hasMany(SaleItem::class);
     }
 
-    /** URL foto produk (null jika belum ada foto). */
-    public function getImageUrlAttribute(): ?string
+    /** HPP / modal per porsi atau satuan produk yang dipakai laporan laba-rugi. */
+    public function hppPerPorsi(): int
     {
-        return $this->image ? asset('storage/'.$this->image) : null;
+        return (int) $this->cost_price;
     }
 
-    /** Membuat slug unik dari nama produk. */
-    public static function uniqueSlug(string $name, ?int $ignoreId = null): string
+    /** Admin melihat semua produk, pemilik hanya produk miliknya. */
+    public function scopeVisibleTo(Builder $q, User $user): Builder
     {
-        $base = Str::slug($name) ?: 'produk';
-        $slug = $base;
-        $i = 2;
-
-        while (static::where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {
-            $slug = $base.'-'.$i++;
-        }
-
-        return $slug;
+        return $user->isAdmin() ? $q : $q->where('user_id', $user->id);
     }
 }
