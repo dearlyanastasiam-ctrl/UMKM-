@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Transaction extends Model
 {
-    protected $fillable = ['user_id', 'category_id', 'sale_id', 'date', 'amount', 'description'];
+    protected $fillable = ['user_id', 'category_id', 'sale_id', 'date', 'amount', 'description', 'product_category', 'product_name'];
 
     protected $casts = ['date' => 'date:Y-m-d', 'amount' => 'integer'];
 

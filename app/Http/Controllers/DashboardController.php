@@ -14,6 +14,7 @@ class DashboardController extends Controller
         $uid = $user->isAdmin() ? null : $user->id;
 
         $now = now();
+        $todayDate = $now->toDateString();
 
         $current = $svc->generate(
             $now->copy()->startOfMonth()->toDateString(),
@@ -26,6 +27,8 @@ class DashboardController extends Controller
             $prevStart->copy()->endOfMonth()->toDateString(),
             $uid
         );
+        $todayReport = $svc->generate($todayDate, $todayDate, $uid);
+
         $trend = collect(range(5, 0))->map(function ($i) use ($svc, $uid, $now) {
             $m = $now->copy()->subMonthsNoOverflow($i)->startOfMonth();
             $r = $svc->generate($m->toDateString(), $m->copy()->endOfMonth()->toDateString(), $uid);
@@ -38,24 +41,49 @@ class DashboardController extends Controller
             ];
         })->values();
 
-        $recent = Transaction::visibleTo($user)->with(['category', 'user'])
-            ->latest('date')->latest('id')->limit(5)->get()
+        $recent = Transaction::visibleTo($user)
+            ->with(['category', 'user', 'expenseItems'])
+            ->latest('date')
+            ->latest('id')
+            ->limit(6)
+            ->get()
             ->map(fn ($t) => [
                 'id' => $t->id,
+                'sale_id' => $t->sale_id,
                 'date' => $t->date->format('Y-m-d'),
                 'amount' => $t->amount,
                 'description' => $t->description,
                 'type' => $t->category->type,
                 'category' => $t->category->name,
+                'is_hpp' => (bool) $t->category->is_hpp,
                 'owner' => $t->user->business_name ?: $t->user->name,
+                'items_summary' => $t->expenseItems->take(3)->map(
+                    fn ($ei) => $ei->name.' ('.rtrim(rtrim(number_format($ei->quantity, 3, ',', '.'), '0'), ',').' '.$ei->unit.')'
+                )->implode(', '),
+                'items_count' => $t->expenseItems->count(),
             ]);
+
+        $target = $user->isAdmin() ? 0 : (int) $user->profit_target;
+        $targetProgress = $target > 0
+            ? min(100, max(0, (int) round(($current['net_profit'] / $target) * 100)))
+            : 0;
 
         return view('dashboard', [
             'month' => $now->translatedFormat('F Y'),
+            'prevMonth' => $prevStart->translatedFormat('F Y'),
+            'todayLabel' => $now->translatedFormat('d M Y'),
             'current' => $current,
             'previous' => $previous,
+            'todaySummary' => [
+                'revenue' => $todayReport['total_revenue'],
+                'expense' => $todayReport['total_expense'],
+                'net' => $todayReport['net_profit'],
+                'qty_sold' => (int) collect($todayReport['products'])->sum('quantity_sold'),
+            ],
             'trend' => $trend,
             'recent' => $recent,
+            'target' => $target,
+            'targetProgress' => $targetProgress,
         ]);
     }
 

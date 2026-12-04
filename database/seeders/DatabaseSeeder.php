@@ -37,8 +37,10 @@ class DatabaseSeeder extends Seeder
         $cats = [];
         foreach ([
             ['Penjualan Produk', 'income', false],
-            ['Penjualan Minuman', 'income', false],
-            ['Pendapatan Lain', 'income', false],
+            ['Uang Muka (DP)', 'income', false],
+            ['Pelunasan Pesanan', 'income', false],
+            ['Pendapatan Tambahan', 'income', false],
+            ['Pendapatan Lainnya', 'income', false],
             ['Bahan Baku', 'expense', true],
             ['Kemasan', 'expense', true],
             ['Gas', 'expense', false],
@@ -56,16 +58,17 @@ class DatabaseSeeder extends Seeder
         // Contoh produk usaha Mie Ayam (bisa disesuaikan untuk berbagai jenis UMKM).
         $products = [];
         foreach ([
-            ['Mie Ayam Reguler', 'MIE-01', 'porsi', 15000, 8500, 'Mie ayam porsi reguler dengan topping ayam kecap dan sawi'],
-            ['Mie Ayam Bakso', 'MIE-02', 'porsi', 18000, 10500, 'Mie ayam lengkap dengan 3 butir bakso sapi'],
-            ['Mie Ayam Special', 'MIE-03', 'porsi', 22000, 12500, 'Porsi jumbo ayam ekstra, bakso sapi, dan pangsit goreng'],
-            ['Es Teh Manis', 'MIN-01', 'gelas', 5000, 1800, 'Teh manis dingin segar'],
-            ['Es Jeruk Segar', 'MIN-02', 'gelas', 7000, 2800, 'Perasan jeruk segar dengan es'],
-        ] as [$name, $sku, $unit, $price, $costPrice, $desc]) {
+            ['Mie Ayam Reguler', 'MIE-01', 'Makanan', 'porsi', 15000, 8500, 'Mie ayam porsi reguler dengan topping ayam kecap dan sawi'],
+            ['Mie Ayam Bakso', 'MIE-02', 'Makanan', 'porsi', 18000, 10500, 'Mie ayam lengkap dengan 3 butir bakso sapi'],
+            ['Mie Ayam Special', 'MIE-03', 'Makanan', 'porsi', 22000, 12500, 'Porsi jumbo ayam ekstra, bakso sapi, dan pangsit goreng'],
+            ['Es Teh Manis', 'MIN-01', 'Minuman', 'gelas', 5000, 1800, 'Teh manis dingin segar'],
+            ['Es Jeruk Segar', 'MIN-02', 'Minuman', 'gelas', 7000, 2800, 'Perasan jeruk segar dengan es'],
+        ] as [$name, $sku, $category, $unit, $price, $costPrice, $desc]) {
             $products[$name] = Product::firstOrCreate(
                 ['user_id' => $owner->id, 'name' => $name],
                 [
                     'sku' => $sku,
+                    'category' => $category,
                     'unit' => $unit,
                     'price' => $price,
                     'cost_price' => $costPrice,
@@ -116,7 +119,7 @@ class DatabaseSeeder extends Seeder
 
         // Pendapatan minuman/tambahan agar kategori pendapatan beragam.
         $owner->transactions()->create([
-            'category_id' => $cats['Pendapatan Lain']->id,
+            'category_id' => $cats['Pendapatan Lainnya']->id,
             'date' => $today->copy()->subDays(2)->toDateString(),
             'amount' => 150000,
             'description' => 'Pesanan katering rapat RT (tambahan)',
@@ -198,7 +201,7 @@ class DatabaseSeeder extends Seeder
             }
 
             $owner->transactions()->create([
-                'category_id' => $cats['Penjualan Minuman']->id,
+                'category_id' => $cats['Pendapatan Tambahan']->id,
                 'date' => $base->copy()->addDays(15)->toDateString(),
                 'amount' => 420000 + ($m * 35000),
                 'description' => 'Rekap tambahan penjualan minuman',

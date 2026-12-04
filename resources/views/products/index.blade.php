@@ -55,9 +55,14 @@
                     <tr>
                         <td class="ps-4">
                             <div class="fw-semibold text-dark">{{ $p->name }}</div>
-                            @if ($p->description)
-                                <small class="text-muted">{{ $p->description }}</small>
-                            @endif
+                            <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                @if ($p->category)
+                                    <span class="badge bg-green-soft">{{ $p->category }}</span>
+                                @endif
+                                @if ($p->description)
+                                    <small class="text-muted">{{ $p->description }}</small>
+                                @endif
+                            </div>
                         </td>
                         <td class="text-muted">{{ $p->sku ?: '–' }}</td>
                         <td><span class="badge bg-light text-dark border">{{ $p->unit ?: 'porsi' }}</span></td>

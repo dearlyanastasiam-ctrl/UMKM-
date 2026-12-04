@@ -14,7 +14,10 @@ class Category extends Model
      */
     public const DEFAULTS = [
         ['Penjualan Produk', 'income', false],
-        ['Pendapatan Lain', 'income', false],
+        ['Uang Muka (DP)', 'income', false],
+        ['Pelunasan Pesanan', 'income', false],
+        ['Pendapatan Tambahan', 'income', false],
+        ['Pendapatan Lainnya', 'income', false],
 
         // HPP: biaya langsung pembuat produk.
         ['Bahan Baku', 'expense', true],

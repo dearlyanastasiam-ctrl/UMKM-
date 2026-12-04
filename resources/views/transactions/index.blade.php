@@ -2,7 +2,7 @@
 
 @section('title', 'Riwayat Uang Masuk & Keluar')
 @section('page-title', 'Riwayat Uang Masuk & Keluar')
-@section('page-subtitle', 'Catatan seluruh pemasukan dan pengeluaran usaha lengkap dengan rincian per item')
+@section('page-subtitle', 'Catatan seluruh pemasukan dan pengeluaran usaha. Rincian item bersifat opsional.')
 
 @section('page-actions')
     <a href="{{ route('transactions.create', ['type' => 'expense']) }}" class="btn btn-umkm btn-sm">

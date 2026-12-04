@@ -3,10 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\ExpenseItem;
+use App\Models\Product;
+use App\Models\ProductIngredient;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
@@ -28,6 +32,8 @@ class TransactionController extends Controller
             'items.*.unit' => ['nullable', 'string', 'max:20'],
             'items.*.quantity' => ['required_with:items.*.name', 'nullable', 'numeric', 'min:0.001', 'max:1000000'],
             'items.*.unit_price' => ['required_with:items.*.name', 'nullable', 'integer', 'min:0', 'max:100000000000'],
+            'product_category' => ['nullable', 'string', Rule::in(Product::PRODUCTION_CATEGORIES)],
+            'product_name' => ['nullable', 'string', 'max:100'],
         ];
     }
 
@@ -39,6 +45,10 @@ class TransactionController extends Controller
     {
         $data = $request->validate($this->rules());
         $category = Category::findOrFail($data['category_id']);
+
+        // Form khusus produksi: kategori Bahan Baku memakai rincian bahan dan
+        // informasi produk. Kategori pengeluaran lain tetap memakai form biasa.
+        $isProduction = $category->type === 'expense' && $category->name === 'Bahan Baku';
 
         $items = collect($data['items'] ?? [])
             ->filter(fn ($item) => filled($item['name'] ?? null) && (float) ($item['quantity'] ?? 0) > 0)
@@ -56,8 +66,30 @@ class TransactionController extends Controller
             })
             ->values();
 
-        if ($category->type === 'expense' && $items->isNotEmpty()) {
+        if ($isProduction) {
+            // Pembelian bahan produksi tidak memakai input total manual:
+            // total selalu dihitung dari seluruh rincian bahan.
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'items' => 'Tambahkan minimal satu bahan untuk menghitung total biaya produksi.',
+                ]);
+            }
+
             $amount = (int) $items->sum('subtotal');
+
+            if ($amount < 1) {
+                throw ValidationException::withMessages([
+                    'items' => 'Isi harga satuan bahan agar total biaya produksi dapat dihitung.',
+                ]);
+            }
+        } elseif ($category->type === 'expense') {
+            // Total yang diisi pemilik adalah acuan utama. Rincian item hanya
+            // pelengkap; jika total dikosongkan, baru dihitung dari rincian.
+            $amount = (int) ($data['amount'] ?? 0);
+
+            if ($amount < 1 && $items->isNotEmpty()) {
+                $amount = (int) $items->sum('subtotal');
+            }
         } else {
             $items = collect();
             $amount = (int) ($data['amount'] ?? 0);
@@ -75,8 +107,52 @@ class TransactionController extends Controller
             'date' => $data['date'],
             'amount' => $amount,
             'description' => $data['description'] ?? null,
+            'product_category' => $isProduction ? ($data['product_category'] ?? null) : null,
+            'product_name' => $isProduction ? ($data['product_name'] ?? null) : null,
+            'is_production' => $isProduction,
             'items' => $items,
         ];
+    }
+
+    /**
+     * Bahan yang pernah dipakai, untuk saran "pilih bahan yang tersedia".
+     * Diambil dari resep produk dan rincian belanja milik pengguna.
+     *
+     * @return array<string, array{unit:string, unit_price:int}>
+     */
+    private function ingredientSuggestions(Request $request): array
+    {
+        $user = $request->user();
+
+        $productItems = ProductIngredient::query()
+            ->when(! $user->isAdmin(), fn ($q) => $q->whereHas(
+                'product',
+                fn ($p) => $p->where('user_id', $user->id)
+            ))
+            ->latest('id')
+            ->limit(300)
+            ->get(['name', 'unit', 'unit_price']);
+
+        $expenseItems = ExpenseItem::query()
+            ->when(! $user->isAdmin(), fn ($q) => $q->whereHas(
+                'transaction',
+                fn ($t) => $t->where('user_id', $user->id)
+            ))
+            ->latest('id')
+            ->limit(300)
+            ->get(['name', 'unit', 'unit_price']);
+
+        return $productItems->concat($expenseItems)
+            ->filter(fn ($item) => filled($item->name))
+            ->unique(fn ($item) => mb_strtolower(trim($item->name)))
+            ->take(100)
+            ->mapWithKeys(fn ($item) => [
+                trim($item->name) => [
+                    'unit' => $item->unit ?: 'pcs',
+                    'unit_price' => (int) $item->unit_price,
+                ],
+            ])
+            ->all();
     }
 
     private function syncItems(Transaction $transaction, Collection $items): void
@@ -170,6 +246,8 @@ class TransactionController extends Controller
             'categories' => $categories,
             'routinePresets' => $this->routinePresets($categories),
             'monthTotals' => $this->monthTotals($request),
+            'productCategories' => Product::PRODUCTION_CATEGORIES,
+            'ingredientSuggestions' => $this->ingredientSuggestions($request),
         ]);
     }
 
@@ -183,6 +261,8 @@ class TransactionController extends Controller
                 'date' => $payload['date'],
                 'amount' => $payload['amount'],
                 'description' => $payload['description'],
+                'product_category' => $payload['product_category'],
+                'product_name' => $payload['product_name'],
             ]);
 
             $this->syncItems($transaction, $payload['items']);
@@ -207,6 +287,8 @@ class TransactionController extends Controller
             'categories' => Category::orderBy('name')->get(['id', 'name', 'type', 'is_hpp']),
             'routinePresets' => [],
             'monthTotals' => [],
+            'productCategories' => Product::PRODUCTION_CATEGORIES,
+            'ingredientSuggestions' => $this->ingredientSuggestions($request),
         ]);
     }
 
@@ -216,12 +298,21 @@ class TransactionController extends Controller
         $payload = $this->payload($request);
 
         DB::transaction(function () use ($transaction, $payload) {
-            $transaction->update([
+            $update = [
                 'category_id' => $payload['category_id'],
                 'date' => $payload['date'],
                 'amount' => $payload['amount'],
-                'description' => $payload['description'],
-            ]);
+                'product_category' => $payload['product_category'],
+                'product_name' => $payload['product_name'],
+            ];
+
+            // Form produksi tidak memiliki input keterangan. Jangan hapus
+            // keterangan lama saat transaksi produksi diperbarui.
+            if (! $payload['is_production']) {
+                $update['description'] = $payload['description'];
+            }
+
+            $transaction->update($update);
 
             $this->syncItems($transaction, $payload['items']);
         });
