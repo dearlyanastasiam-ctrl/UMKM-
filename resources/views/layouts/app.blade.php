@@ -25,11 +25,11 @@
 
 <!-- Sidebar Desktop -->
 <aside class="umkm-sidebar umkm-sidebar-desktop d-none d-lg-flex flex-column no-print">
-    <div class="p-3 border-bottom d-flex align-items-center gap-2">
+    <div class="px-3 py-3 border-bottom d-flex align-items-center gap-2" style="min-height: 68px;">
         <span class="umkm-brand-badge"><i class="bi bi-cash-coin"></i></span>
         <div class="min-w-0">
-            <div class="fw-bold text-success lh-sm">KeuanganUMKM</div>
-            <small class="text-muted d-block text-truncate" style="font-size: 0.74rem;">{{ $user->business_name ?: 'Manajemen Keuangan' }}</small>
+            <div class="fw-bold lh-sm" style="font-size: 0.95rem; color: #18221d; letter-spacing: -0.01em;">KeuanganUMKM</div>
+            <div class="text-muted text-truncate" style="font-size: 0.72rem;">{{ $user->business_name ?: 'Manajemen Keuangan' }}</div>
         </div>
     </div>
 
@@ -77,33 +77,34 @@
         @endif
     </div>
 
-    <div class="p-3 border-top bg-light">
-        <a href="{{ route('profile.edit') }}" class="d-flex align-items-center gap-2 text-decoration-none text-dark mb-2">
-            <span class="rounded-circle bg-success text-white fw-bold d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px; font-size: 0.82rem;">
+    <div class="p-3 border-top">
+        <a href="{{ route('profile.edit') }}" class="d-flex align-items-center gap-2 text-decoration-none p-2 rounded-3" style="background: #f6f8f7;">
+            <span class="rounded-circle text-white fw-bold d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px; font-size: 0.76rem; background: #1a7a4c;">
                 {{ $initials }}
             </span>
-            <div class="min-w-0">
-                <div class="fw-semibold text-truncate" style="font-size: 0.86rem;">{{ $user->name }}</div>
-                <div class="text-muted" style="font-size: 0.74rem;">{{ $user->isAdmin() ? 'Administrator' : 'Pemilik UMKM' }}</div>
+            <div class="min-w-0 flex-grow-1">
+                <div class="fw-semibold text-truncate" style="font-size: 0.82rem; color: #18221d;">{{ $user->name }}</div>
+                <div class="text-muted" style="font-size: 0.7rem;">{{ $user->isAdmin() ? 'Administrator' : 'Pemilik UMKM' }}</div>
             </div>
+            <i class="bi bi-chevron-right text-muted small"></i>
         </a>
-        <form method="POST" action="{{ route('logout') }}">
+        <form method="POST" action="{{ route('logout') }}" class="mt-2">
             @csrf
-            <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
-                <i class="bi bi-box-arrow-right me-1"></i> Keluar
+            <button type="submit" class="btn btn-sm w-100 text-start text-muted border-0 bg-transparent px-2">
+                <i class="bi bi-box-arrow-right me-2"></i>Keluar
             </button>
         </form>
     </div>
 </aside>
 
 <!-- Sidebar Mobile Offcanvas -->
-<div class="offcanvas offcanvas-start d-lg-none no-print" tabindex="-1" id="mobileSidebar">
+<div class="offcanvas offcanvas-start d-lg-none no-print" tabindex="-1" id="mobileSidebar" style="max-width: 300px;">
     <div class="offcanvas-header border-bottom">
         <div class="d-flex align-items-center gap-2">
             <span class="umkm-brand-badge"><i class="bi bi-cash-coin"></i></span>
             <div>
-                <div class="fw-bold text-success lh-sm">KeuanganUMKM</div>
-                <small class="text-muted" style="font-size: 0.74rem;">{{ $user->business_name ?: 'Manajemen Keuangan' }}</small>
+                <div class="fw-bold lh-sm" style="font-size: 0.95rem; color: #18221d;">KeuanganUMKM</div>
+                <small class="text-muted" style="font-size: 0.72rem;">{{ $user->business_name ?: 'Manajemen Keuangan' }}</small>
             </div>
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
@@ -148,15 +149,15 @@
 
 <!-- Main Area -->
 <div class="umkm-main min-vh-100 d-flex flex-column">
-    <header class="umkm-topbar px-3 px-lg-4 py-3 d-flex flex-wrap align-items-center justify-content-between gap-2 no-print">
-        <div class="d-flex align-items-center gap-2">
-            <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Buka menu">
-                <i class="bi bi-list fs-5"></i>
+    <header class="umkm-topbar px-3 px-lg-4 py-3 d-flex flex-wrap align-items-center justify-content-between gap-3 no-print">
+        <div class="d-flex align-items-center gap-3">
+            <button class="btn btn-light border btn-sm d-lg-none px-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Buka menu">
+                <i class="bi bi-list fs-5 lh-1"></i>
             </button>
             <div>
-                <h1 class="h5 mb-0 fw-bold text-dark">@yield('page-title', 'Beranda')</h1>
+                <h1 class="h5 mb-0 fw-bold" style="color: #18221d; letter-spacing: -0.01em;">@yield('page-title', 'Beranda')</h1>
                 @hasSection('page-subtitle')
-                    <small class="text-muted">@yield('page-subtitle')</small>
+                    <p class="text-muted mb-0 mt-1" style="font-size: 0.8rem;">@yield('page-subtitle')</p>
                 @endif
             </div>
         </div>

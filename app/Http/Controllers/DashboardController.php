@@ -68,6 +68,12 @@ class DashboardController extends Controller
             ? min(100, max(0, (int) round(($current['net_profit'] / $target) * 100)))
             : 0;
 
+        // Saldo kas sederhana (akumulasi semua transaksi tercatat)
+        $cashBalance = (int) Transaction::visibleTo($user)
+            ->join('categories', 'categories.id', '=', 'transactions.category_id')
+            ->selectRaw("COALESCE(SUM(CASE WHEN categories.type = 'income' THEN transactions.amount ELSE -transactions.amount END), 0) as balance")
+            ->value('balance');
+
         return view('dashboard', [
             'month' => $now->translatedFormat('F Y'),
             'prevMonth' => $prevStart->translatedFormat('F Y'),
@@ -84,6 +90,7 @@ class DashboardController extends Controller
             'recent' => $recent,
             'target' => $target,
             'targetProgress' => $targetProgress,
+            'cashBalance' => $cashBalance,
         ]);
     }
 

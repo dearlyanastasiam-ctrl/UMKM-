@@ -49,16 +49,31 @@ class TransactionController extends Controller
         // Form khusus produksi: kategori Bahan Baku memakai rincian bahan dan
         // informasi produk. Kategori pengeluaran lain tetap memakai form biasa.
         $isProduction = $category->type === 'expense' && $category->name === 'Bahan Baku';
+        $isPayroll = $category->type === 'expense' && $category->name === 'Gaji Karyawan';
 
         $items = collect($data['items'] ?? [])
-            ->filter(fn ($item) => filled($item['name'] ?? null) && (float) ($item['quantity'] ?? 0) > 0)
-            ->map(function ($item) {
-                $quantity = round((float) $item['quantity'], 3);
+            ->filter(function ($item) use ($isPayroll) {
+                $nameFilled = filled($item['name'] ?? null);
+                if ($isPayroll) {
+                    // Payroll: baris valid jika nama ada (nominal bisa divalidasi setelah map)
+                    return $nameFilled;
+                }
+                return $nameFilled && (float) ($item['quantity'] ?? 0) > 0;
+            })
+            ->map(function ($item) use ($isPayroll) {
+                $quantity = round((float) ($item['quantity'] ?? 1), 3);
                 $unitPrice = (int) ($item['unit_price'] ?? 0);
+                $name = trim((string) ($item['name'] ?? ''));
+                $unit = filled($item['unit'] ?? null) ? trim((string) $item['unit']) : ($isPayroll ? 'Karyawan' : 'pcs');
+
+                if ($isPayroll) {
+                    // Satu baris = satu karyawan. Nominal gaji disimpan di unit_price/subtotal.
+                    $quantity = 1.0;
+                }
 
                 return [
-                    'name' => trim($item['name']),
-                    'unit' => filled($item['unit'] ?? null) ? trim($item['unit']) : 'pcs',
+                    'name' => $name,
+                    'unit' => $unit,
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'subtotal' => (int) round($quantity * $unitPrice),
@@ -80,6 +95,30 @@ class TransactionController extends Controller
             if ($amount < 1) {
                 throw ValidationException::withMessages([
                     'items' => 'Isi harga satuan bahan agar total biaya produksi dapat dihitung.',
+                ]);
+            }
+        } elseif ($isPayroll) {
+            // Gaji karyawan: satu transaksi berisi beberapa karyawan.
+            // Total dihitung otomatis dari nominal gaji tiap karyawan (tanpa input total manual).
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'items' => 'Tambahkan minimal satu karyawan untuk mencatat pembayaran gaji.',
+                ]);
+            }
+
+            foreach ($items as $idx => $item) {
+                if ($item['name'] === '') {
+                    throw ValidationException::withMessages(["items.$idx.name" => 'Nama karyawan wajib diisi.']);
+                }
+                if ($item['unit_price'] < 1) {
+                    throw ValidationException::withMessages(["items.$idx.unit_price" => 'Nominal gaji harus lebih dari 0.']);
+                }
+            }
+
+            $amount = (int) $items->sum('subtotal');
+            if ($amount < 1) {
+                throw ValidationException::withMessages([
+                    'items' => 'Total gaji tidak valid. Periksa nominal gaji karyawan.',
                 ]);
             }
         } elseif ($category->type === 'expense') {
@@ -110,6 +149,7 @@ class TransactionController extends Controller
             'product_category' => $isProduction ? ($data['product_category'] ?? null) : null,
             'product_name' => $isProduction ? ($data['product_name'] ?? null) : null,
             'is_production' => $isProduction,
+            'is_payroll' => $isPayroll,
             'items' => $items,
         ];
     }
@@ -265,7 +305,11 @@ class TransactionController extends Controller
                 'product_name' => $payload['product_name'],
             ]);
 
-            $this->syncItems($transaction, $payload['items']);
+            // Rincian item dikelola untuk Bahan Baku (produksi) dan Gaji Karyawan (multi-karyawan).
+            // Untuk kategori pengeluaran lain, section rincian disembunyikan.
+            if ($payload['is_production'] || $payload['is_payroll']) {
+                $this->syncItems($transaction, $payload['items']);
+            }
         });
 
         $routeParams = $payload['type'] === 'expense' && $request->input('redirect_to') === 'expense'
@@ -314,7 +358,13 @@ class TransactionController extends Controller
 
             $transaction->update($update);
 
-            $this->syncItems($transaction, $payload['items']);
+            // Rincian item dikelola untuk Bahan Baku (produksi) dan Gaji Karyawan (multi-karyawan).
+            if ($payload['is_production'] || $payload['is_payroll']) {
+                $this->syncItems($transaction, $payload['items']);
+            } else {
+                // Jika kategori diubah menjadi kategori tanpa rincian, bersihkan rincian lama agar data konsisten.
+                $transaction->expenseItems()->delete();
+            }
         });
 
         return redirect()->route('transactions.index')->with('success', 'Transaksi berhasil diperbarui.');

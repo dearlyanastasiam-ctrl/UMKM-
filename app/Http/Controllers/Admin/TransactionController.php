@@ -40,15 +40,24 @@ class TransactionController extends Controller
         $data = $request->validate($this->rules());
         $category = Category::findOrFail($data['category_id']);
 
-        $items = collect($data['items'] ?? [])
-            ->filter(fn ($item) => filled($item['name'] ?? null) && (float) ($item['quantity'] ?? 0) > 0)
-            ->map(function ($item) {
-                $quantity = round((float) $item['quantity'], 3);
-                $unitPrice = (int) ($item['unit_price'] ?? 0);
+        $isProduction = $category->type === 'expense' && $category->name === 'Bahan Baku';
+        $isPayroll = $category->type === 'expense' && $category->name === 'Gaji Karyawan';
 
+        $items = collect($data['items'] ?? [])
+            ->filter(function ($item) use ($isPayroll) {
+                $nameFilled = filled($item['name'] ?? null);
+                if ($isPayroll) return $nameFilled;
+                return $nameFilled && (float) ($item['quantity'] ?? 0) > 0;
+            })
+            ->map(function ($item) use ($isPayroll) {
+                $quantity = round((float) ($item['quantity'] ?? 1), 3);
+                $unitPrice = (int) ($item['unit_price'] ?? 0);
+                $name = trim((string) ($item['name'] ?? ''));
+                $unit = filled($item['unit'] ?? null) ? trim((string) $item['unit']) : ($isPayroll ? 'Karyawan' : 'pcs');
+                if ($isPayroll) { $quantity = 1.0; }
                 return [
-                    'name' => trim($item['name']),
-                    'unit' => filled($item['unit'] ?? null) ? trim($item['unit']) : 'pcs',
+                    'name' => $name,
+                    'unit' => $unit,
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'subtotal' => (int) round($quantity * $unitPrice),
@@ -56,8 +65,35 @@ class TransactionController extends Controller
             })
             ->values();
 
-        if ($category->type === 'expense' && $items->isNotEmpty()) {
+        if ($isProduction) {
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages(['items' => 'Tambahkan minimal satu bahan untuk menghitung total biaya produksi.']);
+            }
             $amount = (int) $items->sum('subtotal');
+            if ($amount < 1) {
+                throw ValidationException::withMessages(['items' => 'Isi harga satuan bahan agar total biaya produksi dapat dihitung.']);
+            }
+        } elseif ($isPayroll) {
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages(['items' => 'Tambahkan minimal satu karyawan untuk mencatat pembayaran gaji.']);
+            }
+            foreach ($items as $idx => $item) {
+                if ($item['name'] === '') {
+                    throw ValidationException::withMessages(["items.$idx.name" => 'Nama karyawan wajib diisi.']);
+                }
+                if ($item['unit_price'] < 1) {
+                    throw ValidationException::withMessages(["items.$idx.unit_price" => 'Nominal gaji harus lebih dari 0.']);
+                }
+            }
+            $amount = (int) $items->sum('subtotal');
+            if ($amount < 1) {
+                throw ValidationException::withMessages(['items' => 'Total gaji tidak valid. Periksa nominal gaji karyawan.']);
+            }
+        } elseif ($category->type === 'expense') {
+            $amount = (int) ($data['amount'] ?? 0);
+            if ($amount < 1 && $items->isNotEmpty()) {
+                $amount = (int) $items->sum('subtotal');
+            }
         } else {
             $items = collect();
             $amount = (int) ($data['amount'] ?? 0);
@@ -75,6 +111,8 @@ class TransactionController extends Controller
             'date' => $data['date'],
             'amount' => $amount,
             'description' => $data['description'] ?? null,
+            'is_production' => $isProduction,
+            'is_payroll' => $isPayroll,
             'items' => $items,
         ];
     }
@@ -192,7 +230,11 @@ class TransactionController extends Controller
                 'description' => $payload['description'],
             ]);
 
-            $this->syncItems($transaction, $payload['items']);
+            if ($payload['is_production'] || $payload['is_payroll']) {
+                $this->syncItems($transaction, $payload['items']);
+            } else {
+                $transaction->expenseItems()->delete();
+            }
         });
 
         $routeParams = $payload['type'] === 'expense' && $request->input('redirect_to') === 'expense'
@@ -231,7 +273,11 @@ class TransactionController extends Controller
                 'description' => $payload['description'],
             ]);
 
-            $this->syncItems($transaction, $payload['items']);
+            if ($payload['is_production'] || $payload['is_payroll']) {
+                $this->syncItems($transaction, $payload['items']);
+            } else {
+                $transaction->expenseItems()->delete();
+            }
         });
 
         return redirect()->route('transactions.index')->with('success', 'Transaksi berhasil diperbarui.');

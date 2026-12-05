@@ -1,4 +1,4 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @php
     $editing = (bool) $transaction;
@@ -37,7 +37,6 @@
 
     $productCategories = $productCategories ?? \App\Models\Product::PRODUCTION_CATEGORIES;
     $ingredientSuggestions = $ingredientSuggestions ?? [];
-    $selectedProductCategory = old('product_category', $transaction?->product_category);
     $selectedProductName = old('product_name', $transaction?->product_name);
 
     $itemUnits = ['kg', 'gram', 'liter', 'ml', 'pcs', 'butir', 'sdm', 'sdt', 'ons', 'ikat', 'bungkus', 'pack', 'tabung', 'orang', 'hari', 'minggu', 'bulan', 'tahun', 'paket', 'kali'];
@@ -126,7 +125,7 @@
             </section>
 
             {{-- 2. Kategori & detail --}}
-            <section class="tx-section">
+            <section class="tx-section" id="categorySection">
                 <div class="tx-section-head">
                     <span class="tx-step">2</span>
                     <div>
@@ -135,6 +134,9 @@
                     </div>
                 </div>
 
+                <div id="categorySelectPrompt" class="small text-muted mb-3" style="{{ $selectedCategoryId ? 'display:none;' : '' }}">
+                    <i class="bi bi-info-circle me-1"></i>Pilih kategori terlebih dahulu untuk menampilkan form pencatatan.
+                </div>
                 <div class="row g-3 g-md-4">
                     <div class="col-12">
                         <label for="categorySelect" class="form-label small fw-semibold">
@@ -192,6 +194,202 @@
                         @endunless
                     </div>
 
+                    {{-- Field dinamis untuk kategori pengeluaran non-Bahan Baku --}}
+                    <div class="col-12" id="expenseCategoryFields" style="{{ ($isExpense && !$isProduction && $selectedCategoryId) ? '' : 'display:none;' }}">
+                        <div class="tx-dynamic-fields" id="expenseDynamicPanel">
+                            <div class="tx-dynamic-head">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="tx-dynamic-icon"><i class="bi bi-sliders2" id="expenseDynamicIcon"></i></span>
+                                    <div>
+                                        <div class="fw-semibold" id="expenseDynamicTitle">Detail Pengeluaran</div>
+                                        <small class="text-muted" id="expenseDynamicSubtitle">Isi informasi yang sesuai dengan kategori pengeluaran.</small>
+                                    </div>
+                                </div>
+                                <span class="badge text-bg-light border" id="expenseDynamicBadge">Disesuaikan</span>
+                            </div>
+
+                            {{-- Gaji Karyawan (multi-karyawan, 1 tanggal pembayaran, total 1 transaksi) --}}
+                            <div class="tx-cat-fields" data-cat="Gaji Karyawan">
+                                <div class="tx-payroll" id="payrollSection">
+                                    <div class="tx-payroll-head">
+                                        <div>
+                                            <div class="fw-semibold small">Daftar Karyawan yang Dibayar</div>
+                                            <div class="text-muted" style="font-size:.76rem;">Satu tanggal pembayaran berlaku untuk seluruh karyawan pada transaksi ini.</div>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-success btn-sm" id="addPayrollRowBtn">
+                                            <i class="bi bi-plus-lg me-1"></i>Tambah Karyawan
+                                        </button>
+                                    </div>
+
+                                    <div class="table-responsive tx-payroll-table-wrap">
+                                        <table class="table align-middle mb-0 tx-payroll-table">
+                                            <thead>
+                                                <tr>
+                                                    <th style="min-width:170px;">Nama Karyawan <span class="text-danger">*</span></th>
+                                                    <th style="min-width:170px;">Posisi/Jabatan <span class="text-danger">*</span></th>
+                                                    <th style="min-width:170px;">Nominal Gaji (Rp) <span class="text-danger">*</span></th>
+                                                    <th class="text-end" style="width:70px;">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="payrollRowsBody">
+                                                <!-- rows rendered by JS -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="tx-payroll-empty d-none" id="payrollEmptyHint">
+                                        <i class="bi bi-people me-1"></i>Belum ada karyawan. Klik <strong>Tambah Karyawan</strong>.
+                                    </div>
+                                    <div class="tx-payroll-foot">
+                                        <div class="text-muted small" id="payrollCountLabel">0 karyawan</div>
+                                        <div class="fw-semibold">Total Gaji: <span class="text-success" id="payrollTotalLabel">Rp 0</span></div>
+                                    </div>
+                                    <div class="form-text mt-2">
+                                        <i class="bi bi-info-circle me-1"></i>Total nominal gaji dihitung otomatis dan disimpan sebagai <strong>satu transaksi pengeluaran</strong> (tanggal pembayaran yang dipilih di form).
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Sewa Tempat --}}
+                            <div class="tx-cat-fields" data-cat="Sewa Tempat">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Periode Sewa <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control tx-dyn" data-role="primary" placeholder="Contoh: April 2026 / 1 Tahun">
+                                        <div class="form-text">Periode sewa yang dibayar.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Lokasi / Catatan</label>
+                                        <input type="text" class="form-control tx-dyn" data-role="secondary" placeholder="Contoh: Kios Blok A">
+                                        <div class="form-text">Opsional, untuk memperjelas lokasi atau catatan sewa.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Listrik --}}
+                            <div class="tx-cat-fields" data-cat="Listrik">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Periode / Keterangan Tagihan <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control tx-dyn" data-role="primary" placeholder="Contoh: Token listrik April 2026">
+                                        <div class="form-text">Periode atau jenis pembayaran listrik.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">No. Meter / ID Pelanggan</label>
+                                        <input type="text" class="form-control tx-dyn" data-role="secondary" placeholder="Contoh: 1234567890">
+                                        <div class="form-text">Opsional, membantu pencatatan lebih rapi.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Air --}}
+                            <div class="tx-cat-fields" data-cat="Air">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Periode / Keterangan Tagihan <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control tx-dyn" data-role="primary" placeholder="Contoh: Tagihan air April 2026">
+                                        <div class="form-text">Periode atau keterangan pembayaran air.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">No. Pelanggan / Referensi</label>
+                                        <input type="text" class="form-control tx-dyn" data-role="secondary" placeholder="Contoh: 01234567">
+                                        <div class="form-text">Opsional.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Gas --}}
+                            <div class="tx-cat-fields" data-cat="Gas">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Jenis / Keperluan Gas <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control tx-dyn" data-role="primary" placeholder="Contoh: Isi ulang gas LPG 3 kg">
+                                        <div class="form-text">Tuliskan jenis gas atau keperluannya.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Jumlah / Catatan</label>
+                                        <input type="text" class="form-control tx-dyn" data-role="secondary" placeholder="Contoh: 2 tabung">
+                                        <div class="form-text">Opsional.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Internet & Pulsa --}}
+                            <div class="tx-cat-fields" data-cat="Internet & Pulsa">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Layanan / Paket <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control tx-dyn" data-role="primary" placeholder="Contoh: Paket internet WiFi / Pulsa operasional">
+                                        <div class="form-text">Nama layanan atau paket yang dibayar.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Nomor / Periode</label>
+                                        <input type="text" class="form-control tx-dyn" data-role="secondary" placeholder="Contoh: 0812xxxx / April 2026">
+                                        <div class="form-text">Opsional.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Transportasi --}}
+                            <div class="tx-cat-fields" data-cat="Transportasi">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Tujuan / Keperluan <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control tx-dyn" data-role="primary" placeholder="Contoh: Kirim pesanan ke pelanggan">
+                                        <div class="form-text">Untuk apa biaya transportasi digunakan.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Catatan Tambahan</label>
+                                        <input type="text" class="form-control tx-dyn" data-role="secondary" placeholder="Contoh: PP, bensin motor">
+                                        <div class="form-text">Opsional.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Promosi & Iklan --}}
+                            <div class="tx-cat-fields" data-cat="Promosi & Iklan">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Media / Platform <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control tx-dyn" data-role="primary" placeholder="Contoh: Instagram Ads / Cetak brosur">
+                                        <div class="form-text">Media promosi yang digunakan.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Nama Kampanye / Periode</label>
+                                        <input type="text" class="form-control tx-dyn" data-role="secondary" placeholder="Contoh: Promo April 2026">
+                                        <div class="form-text">Opsional.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Perawatan & Perbaikan --}}
+                            <div class="tx-cat-fields" data-cat="Perawatan & Perbaikan">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Aset / Barang yang Dirawat <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control tx-dyn" data-role="primary" placeholder="Contoh: Mesin kasir / Kulkas">
+                                        <div class="form-text">Barang atau fasilitas yang diperbaiki/dirawat.</div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small fw-semibold">Detail Perawatan</label>
+                                        <input type="text" class="form-control tx-dyn" data-role="secondary" placeholder="Contoh: Ganti sparepart / servis rutin">
+                                        <div class="form-text">Opsional.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Pengeluaran Lainnya / default --}}
+                            <div class="tx-cat-fields" data-cat="__default">
+                                <div class="row g-3">
+                                    <div class="col-12">
+                                        <label class="form-label small fw-semibold">Keterangan Pengeluaran <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control tx-dyn" data-role="primary" placeholder="Contoh: Beli perlengkapan usaha">
+                                        <div class="form-text">Jelaskan pengeluaran ini secara singkat.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Khusus kategori Bahan Baku: produk yang sedang dibuat --}}
                     <div class="col-12" id="productFields" style="{{ $isProduction ? '' : 'display:none;' }}">
                         <div class="tx-product-box">
@@ -203,22 +401,12 @@
                                 </div>
                             </div>
                             <div class="row g-3">
-                                <div class="col-12 col-md-5">
-                                    <label for="productCategory" class="form-label small fw-semibold">Kategori Produk</label>
-                                    <select name="product_category" id="productCategory" class="form-select">
-                                        <option value="">Pilih kategori produk</option>
-                                        @foreach ($productCategories as $pc)
-                                            <option value="{{ $pc }}" @selected($selectedProductCategory === $pc)>{{ $pc }}</option>
-                                        @endforeach
-                                    </select>
-                                    <div class="form-text">Contoh: Kue Kering untuk Nastar.</div>
-                                </div>
-                                <div class="col-12 col-md-7">
+                                <div class="col-12">
                                     <label for="productName" class="form-label small fw-semibold">Nama Produk</label>
                                     <input type="text" name="product_name" id="productName"
                                            value="{{ $selectedProductName }}"
                                            class="form-control @error('product_name') is-invalid @enderror"
-                                           placeholder="Contoh: Nastar">
+                                           placeholder="Contoh: Nama produk yang dibuat">
                                     @error('product_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                     <div class="form-text">Nama produk yang bahan bakunya sedang dicatat.</div>
                                 </div>
@@ -229,12 +417,19 @@
                     {{-- Input total manual hanya untuk pengeluaran biasa/pemasukan.
                          Pembelian bahan produksi memakai total otomatis dari rincian. --}}
                     @unless ($isProduction)
-                        @include('transactions.partials.amount-field')
+                        <div id="amountMount" style="{{ $selectedCategoryId ? '' : 'display:none;' }}">
+                            @include('transactions.partials.amount-field')
+                        </div>
                     @endunless
 
-                    <div class="col-12 col-md-6" id="dateField">
+                    <div class="col-12 d-none" id="expenseExtraNoteWrap">
+                        <label for="expenseExtraNote" class="form-label small fw-semibold">Catatan tambahan <span class="text-muted fw-normal">(opsional)</span></label>
+                        <input type="text" id="expenseExtraNote" class="form-control" placeholder="Tambahkan detail tambahan jika perlu">
+                    </div>
+
+                    <div class="col-12 col-md-6" id="dateField" style="{{ $selectedCategoryId ? '' : 'display:none;' }}">
                         <label for="dateInput" class="form-label small fw-semibold">
-                            Tanggal <span class="text-danger">*</span>
+                            <span id="dateLabel">Tanggal</span> <span class="text-danger">*</span>
                         </label>
                         <div class="input-group tx-input-group">
                             <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
@@ -246,13 +441,15 @@
                     </div>
 
                     @unless ($isProduction)
-                        @include('transactions.partials.description-field')
+                        <div id="descriptionFieldWrapper" style="{{ (!$isExpense && $selectedCategoryId) ? '' : 'display:none;' }}">
+                            @include('transactions.partials.description-field')
+                        </div>
                     @endunless
                 </div>
             </section>
 
-            {{-- 3. Rincian bahan / pos --}}
-            <section id="expenseDetailsWrapper" class="tx-section" style="{{ $isExpense ? '' : 'display:none;' }}">
+            {{-- 3. Rincian bahan / pos (KHUSUS Bahan Baku) --}}
+            <section id="expenseDetailsWrapper" class="tx-section" style="{{ $isProduction ? '' : 'display:none;' }}">
                 <div class="tx-section-head">
                     <span class="tx-step">3</span>
                     <div>
@@ -358,7 +555,7 @@
 
                         <div id="emptyExpenseHint" class="tx-empty {{ count($existingItems) ? 'd-none' : '' }}">
                             <i class="bi bi-basket"></i>
-                            <span id="emptyHintText">{{ $isProduction ? 'Belum ada bahan. Klik Tambah Bahan untuk mulai menghitung HPP.' : 'Belum ada rincian. Tidak apa-apa — total di atas sudah cukup.' }}</span>
+                            <span id="emptyHintText">{{ $isProduction ? 'Belum ada bahan. Klik Tambah Bahan untuk mulai menghitung HPP.' : 'Belum ada rincian. Tidak apa-apa â€” total di atas sudah cukup.' }}</span>
                         </div>
 
                         <div class="tx-table-foot">
@@ -407,17 +604,17 @@
                 {{-- Saran bahan dari resep produk & rincian belanja sebelumnya --}}
                 <datalist id="ingredientOptions">
                     @foreach ($ingredientSuggestions as $name => $info)
-                        <option value="{{ $name }}" label="{{ $info['unit'] }} · Rp {{ number_format($info['unit_price'], 0, ',', '.') }}"></option>
+                        <option value="{{ $name }}" label="{{ $info['unit'] }} Â· Rp {{ number_format($info['unit_price'], 0, ',', '.') }}"></option>
                     @endforeach
                 </datalist>
             </section>
 
-            {{-- 4. Ringkasan --}}
-            <section class="tx-section tx-summary-section">
+            {{-- 4. Ringkasan (muncul setelah kategori dipilih) --}}
+            <section class="tx-section tx-summary-section" id="summarySection" style="{{ $selectedCategoryId ? '' : 'display:none;' }}">
                 <div class="tx-summary">
                     <div class="tx-summary-copy">
                         <span class="tx-summary-eyebrow"><i class="bi bi-clipboard-check"></i> Ringkasan Transaksi</span>
-                        <h3 id="summaryText">Pengeluaran · Belum pilih kategori</h3>
+                        <h3 id="summaryText">Pengeluaran Â· Belum pilih kategori</h3>
                         <p id="summaryDate" class="mb-1">Tanggal: -</p>
                         <div class="tx-summary-details" id="summaryDetails">Tanpa rincian bahan</div>
                     </div>
@@ -436,7 +633,7 @@
                 </div>
             </section>
 
-            <div class="tx-actions">
+            <div class="tx-actions" id="formActions">
                 <button type="submit" class="btn btn-umkm px-4">
                     <i class="bi bi-check2-circle me-1"></i> {{ $editing ? 'Simpan Perubahan' : 'Simpan Transaksi' }}
                 </button>
@@ -648,6 +845,61 @@
         background: #fbfdfc;
         transform: translateY(-1px);
     }
+
+    /* Dynamic expense-category fields (only selected category shown) */
+    .tx-dynamic-fields {
+        border: 1px solid #dbe8e1;
+        background: linear-gradient(180deg, #fbfefd 0%, #f6faf8 100%);
+        border-radius: 0.9rem;
+        padding: 1rem 1rem 0.35rem;
+    }
+    .tx-dynamic-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+        padding-bottom: 0.85rem;
+        border-bottom: 1px dashed #dbe8e1;
+        flex-wrap: wrap;
+    }
+    .tx-dynamic-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #eaf4ee;
+        color: var(--umkm-primary);
+        flex-shrink: 0;
+        font-size: 1rem;
+    }
+    .tx-cat-fields { display: none; }
+    .tx-cat-fields.is-active { display: block; }
+    @media (max-width: 767.98px) {
+        .tx-dynamic-head { flex-direction: column; align-items: flex-start; }
+    }
+
+    /* Payroll (Gaji Karyawan) */
+    .tx-payroll { border: 1px solid #e6ece9; border-radius: 10px; background: #fff; overflow: hidden; }
+    .tx-payroll-head { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; padding:0.9rem 1rem; border-bottom:1px solid #eef2f0; background:#fafcfb; flex-wrap:wrap; }
+    .tx-payroll-table th { font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:#64756d; font-weight:700; background:#fbfcfb; border-bottom:1px solid #e9eeec; white-space:nowrap; }
+    .tx-payroll-table td { vertical-align:middle; }
+    .tx-payroll-foot { display:flex; justify-content:space-between; gap:1rem; align-items:center; padding:0.8rem 1rem; border-top:1px solid #eef2f0; background:#fafcfb; flex-wrap:wrap; }
+    .tx-payroll-empty { padding:1rem; text-align:center; color:#6b7c74; font-size:.84rem; background:#fcfefd; }
+    .tx-payroll-role-other { margin-top:.45rem; }
+    @media (max-width: 767.98px){
+        .tx-payroll-table thead { display:none; }
+        .tx-payroll-table, .tx-payroll-table tbody, .tx-payroll-table tr, .tx-payroll-table td { display:block; width:100%; }
+        .tx-payroll-table tr { border-bottom:1px solid #edf1ef; padding:.5rem .75rem; }
+        .tx-payroll-table td { border:0; padding:.35rem 0; }
+        .tx-payroll-table td::before { content: attr(data-label); display:block; font-size:.7rem; font-weight:700; color:#6b7c74; margin-bottom:.2rem; text-transform:uppercase; letter-spacing:.03em; }
+        .tx-payroll-table td.td-action { padding-top:.5rem; }
+        .tx-payroll-table td.td-action::before { display:none; }
+    }
+
+
 
     .tx-type-choice.is-active {
         border-color: var(--umkm-primary);
@@ -1264,8 +1516,29 @@ document.addEventListener('DOMContentLoaded', function () {
     const categoryLabel = document.getElementById('categoryLabel');
     const quickPresetGroup = document.getElementById('quickPresetGroup');
     const productFields = document.getElementById('productFields');
-    const productCategorySelect = document.getElementById('productCategory');
     const productNameInput = document.getElementById('productName');
+    const expenseCategoryFields = document.getElementById('expenseCategoryFields');
+    const expenseDynamicIcon = document.getElementById('expenseDynamicIcon');
+    const expenseDynamicTitle = document.getElementById('expenseDynamicTitle');
+    const expenseDynamicSubtitle = document.getElementById('expenseDynamicSubtitle');
+    const expenseDynamicBadge = document.getElementById('expenseDynamicBadge');
+    const expenseExtraNoteWrap = document.getElementById('expenseExtraNoteWrap');
+    const expenseExtraNote = document.getElementById('expenseExtraNote');
+    const payrollRowsBody = document.getElementById('payrollRowsBody');
+    const addPayrollRowBtn = document.getElementById('addPayrollRowBtn');
+    const payrollTotalLabel = document.getElementById('payrollTotalLabel');
+    const payrollCountLabel = document.getElementById('payrollCountLabel');
+    const payrollEmptyHint = document.getElementById('payrollEmptyHint');
+    const payrollSection = document.getElementById('payrollSection');
+    const payrollPositions = ['Chef','Kasir','Waiters','Admin','Produksi','Lainnya'];
+
+    const amountMount = document.getElementById('amountMount');
+    const summarySection = document.getElementById('summarySection');
+    const descriptionFieldWrapper = document.getElementById('descriptionFieldWrapper');
+    const categorySection = document.getElementById('categorySection');
+    const categorySelectPrompt = document.getElementById('categorySelectPrompt');
+    const formActions = document.getElementById('formActions');
+
     const expenseWrapper = document.getElementById('expenseDetailsWrapper');
     const detailsToggleWrapper = document.getElementById('detailsToggleWrapper');
     const detailsSection = document.getElementById('expenseDetailsSection');
@@ -1291,7 +1564,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Field total & keterangan tidak dirender pada alur pembelian bahan produksi.
     // Jika pengguna beralih ke kategori pengeluaran biasa/pemasukan, field
-    // dipasang kembali dari template — bukan sekadar disembunyikan dengan CSS.
+    // dipasang kembali dari template â€” bukan sekadar disembunyikan dengan CSS.
     let amountField = document.getElementById('amountField');
     let descriptionField = document.getElementById('descriptionField');
 
@@ -1319,6 +1592,119 @@ document.addEventListener('DOMContentLoaded', function () {
         ingredientLookup[key.trim().toLowerCase()] = ingredientData[key];
     });
 
+    const expenseCategoryConfig = {
+        'Gaji Karyawan': {
+            icon: 'bi-people',
+            title: 'Detail Gaji Karyawan',
+            subtitle: 'Catat pembayaran gaji beberapa karyawan dalam satu transaksi. Tanggal pembayaran memakai tanggal transaksi di atas.',
+            amountLabel: 'Total Gaji Dibayarkan (Rp)',
+            amountHint: 'Total dihitung otomatis dari nominal gaji tiap karyawan.',
+            primaryLabel: 'Daftar Karyawan',
+            secondaryLabel: '',
+            extraLabel: 'Catatan tambahan'
+        },
+        'Sewa Tempat': {
+            icon: 'bi-shop',
+            title: 'Detail Sewa Tempat',
+            subtitle: 'Catat periode sewa tempat usaha.',
+            amountLabel: 'Total Biaya Sewa (Rp)',
+            amountHint: 'Isi nominal sewa yang dibayarkan.',
+            primaryLabel: 'Periode Sewa',
+            secondaryLabel: 'Lokasi / Catatan',
+            extraLabel: 'Catatan tambahan'
+        },
+        'Listrik': {
+            icon: 'bi-lightning-charge',
+            title: 'Detail Biaya Listrik',
+            subtitle: 'Catat periode atau informasi tagihan listrik.',
+            amountLabel: 'Total Biaya Listrik (Rp)',
+            amountHint: 'Isi nominal pembayaran listrik.',
+            primaryLabel: 'Periode / Keterangan Tagihan',
+            secondaryLabel: 'No. Meter / ID Pelanggan',
+            extraLabel: 'Catatan tambahan'
+        },
+        'Air': {
+            icon: 'bi-droplet',
+            title: 'Detail Biaya Air',
+            subtitle: 'Catat periode atau informasi tagihan air.',
+            amountLabel: 'Total Biaya Air (Rp)',
+            amountHint: 'Isi nominal pembayaran air.',
+            primaryLabel: 'Periode / Keterangan Tagihan',
+            secondaryLabel: 'No. Pelanggan / Referensi',
+            extraLabel: 'Catatan tambahan'
+        },
+        'Gas': {
+            icon: 'bi-fire',
+            title: 'Detail Biaya Gas',
+            subtitle: 'Catat pembelian atau penggunaan gas.',
+            amountLabel: 'Total Biaya Gas (Rp)',
+            amountHint: 'Isi nominal pembelian gas.',
+            primaryLabel: 'Jenis / Keperluan Gas',
+            secondaryLabel: 'Jumlah / Catatan',
+            extraLabel: 'Catatan tambahan'
+        },
+        'Internet & Pulsa': {
+            icon: 'bi-wifi',
+            title: 'Detail Internet & Pulsa',
+            subtitle: 'Catat layanan komunikasi yang dibayar.',
+            amountLabel: 'Total Biaya Internet & Pulsa (Rp)',
+            amountHint: 'Isi nominal pembayaran internet/pulsa.',
+            primaryLabel: 'Layanan / Paket',
+            secondaryLabel: 'Nomor / Periode',
+            extraLabel: 'Catatan tambahan'
+        },
+        'Transportasi': {
+            icon: 'bi-truck',
+            title: 'Detail Biaya Transportasi',
+            subtitle: 'Catat keperluan transportasi atau pengiriman.',
+            amountLabel: 'Total Biaya Transportasi (Rp)',
+            amountHint: 'Isi nominal biaya transportasi.',
+            primaryLabel: 'Tujuan / Keperluan',
+            secondaryLabel: 'Catatan Tambahan',
+            extraLabel: 'Catatan tambahan'
+        },
+        'Promosi & Iklan': {
+            icon: 'bi-megaphone',
+            title: 'Detail Promosi & Iklan',
+            subtitle: 'Catat media dan kebutuhan promosi usaha.',
+            amountLabel: 'Total Biaya Promosi (Rp)',
+            amountHint: 'Isi nominal biaya promosi/iklan.',
+            primaryLabel: 'Media / Platform',
+            secondaryLabel: 'Nama Kampanye / Periode',
+            extraLabel: 'Catatan tambahan'
+        },
+        'Perawatan & Perbaikan': {
+            icon: 'bi-tools',
+            title: 'Detail Perawatan & Perbaikan',
+            subtitle: 'Catat aset yang dirawat atau diperbaiki.',
+            amountLabel: 'Total Biaya Perawatan (Rp)',
+            amountHint: 'Isi nominal biaya perawatan/perbaikan.',
+            primaryLabel: 'Aset / Barang yang Dirawat',
+            secondaryLabel: 'Detail Perawatan',
+            extraLabel: 'Catatan tambahan'
+        },
+        'Kemasan': {
+            icon: 'bi-box2',
+            title: 'Detail Biaya Kemasan',
+            subtitle: 'Catat pembelian kemasan untuk kebutuhan usaha.',
+            amountLabel: 'Total Biaya Kemasan (Rp)',
+            amountHint: 'Isi nominal pembelian kemasan.',
+            primaryLabel: 'Jenis Kemasan',
+            secondaryLabel: 'Jumlah / Catatan',
+            extraLabel: 'Catatan tambahan'
+        },
+        '__default': {
+            icon: 'bi-receipt',
+            title: 'Detail Pengeluaran',
+            subtitle: 'Isi informasi pengeluaran dengan jelas.',
+            amountLabel: 'Total Biaya (Rp)',
+            amountHint: 'Isi total uang yang dikeluarkan.',
+            primaryLabel: 'Keterangan Pengeluaran',
+            secondaryLabel: 'Catatan Tambahan',
+            extraLabel: 'Catatan tambahan'
+        }
+    };
+
     let nextIndex = 0;
     let amountAutoFilled = false;
     let wasProduction = null;
@@ -1334,28 +1720,36 @@ document.addEventListener('DOMContentLoaded', function () {
     const rupiah = (value) => 'Rp ' + (Math.round(Number(value) || 0)).toLocaleString('id-ID');
 
     function mountRegularFields() {
-        if (!amountField || !descriptionField || !dateField) return;
+        if (!amountField || !dateField) return;
+        const descNode = descriptionFieldWrapper || descriptionField;
 
-        if (!amountField.isConnected) {
+        if (amountMount) {
+            if (!amountField.isConnected) amountMount.appendChild(amountField);
+        } else if (!amountField.isConnected) {
             dateField.parentNode.insertBefore(amountField, dateField);
         }
-        if (!descriptionField.isConnected) {
-            dateField.parentNode.insertBefore(descriptionField, dateField.nextSibling);
+        if (descNode && !descNode.isConnected) {
+            dateField.parentNode.insertBefore(descNode, dateField.nextSibling);
         }
 
         if (amountInput) {
             amountInput.disabled = false;
-            amountInput.required = true;
+            if (amountInput.dataset.bound !== '1') {
+                amountInput.dataset.bound = '1';
+                amountInput.addEventListener('input', function () {
+                    amountAutoFilled = false;
+                    const r = computeItems();
+                    updateSummary(r.total, r.count);
+                });
+            }
         }
     }
 
     function unmountRegularFields() {
-        if (amountField && amountField.isConnected) {
-            amountField.remove();
-        }
-        if (descriptionField && descriptionField.isConnected) {
-            descriptionField.remove();
-        }
+        if (amountField && amountField.isConnected) amountField.remove();
+        if (amountMount) amountMount.style.display = 'none';
+        const descNode = descriptionFieldWrapper || descriptionField;
+        if (descNode && descNode.isConnected) descNode.remove();
 
         if (amountInput) {
             amountInput.disabled = true;
@@ -1392,6 +1786,356 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    function getExpenseConfig(name) {
+        return expenseCategoryConfig[name] || expenseCategoryConfig['__default'];
+    }
+
+    function activeExpenseFieldBlock() {
+        if (!expenseCategoryFields) return null;
+        return expenseCategoryFields.querySelector('.tx-cat-fields.is-active');
+    }
+
+    function clearDynamicFieldValues() {
+        if (!expenseCategoryFields) return;
+        expenseCategoryFields.querySelectorAll('.tx-dyn').forEach(function (el) {
+            el.value = '';
+            el.required = false;
+        });
+        if (expenseExtraNote) expenseExtraNote.value = '';
+        if (payrollRowsBody) payrollRowsBody.innerHTML = '';
+        if (payrollTotalLabel) payrollTotalLabel.textContent = 'Rp 0';
+        if (payrollCountLabel) payrollCountLabel.textContent = '0 karyawan';
+        if (payrollEmptyHint) payrollEmptyHint.classList.add('d-none');
+    }
+
+    function parseDescriptionToDynamic(desc) {
+        const raw = (desc || '').trim();
+        if (!raw) return { primary: '', secondary: '', extra: '' };
+        const parts = raw.split(' | ').map(function (p) { return p.trim(); }).filter(Boolean);
+        if (parts.length === 0) return { primary: '', secondary: '', extra: '' };
+        if (parts.length === 1) return { primary: parts[0], secondary: '', extra: '' };
+        if (parts.length === 2) return { primary: parts[0], secondary: parts[1], extra: '' };
+        return { primary: parts[0], secondary: parts[1], extra: parts.slice(2).join(' | ') };
+    }
+
+    function prefillExpenseDynamicFields() {
+        if (!expenseCategoryFields || !descriptionInput) return;
+        const block = activeExpenseFieldBlock();
+        if (!block) return;
+        const parsed = parseDescriptionToDynamic(descriptionInput.value);
+        const primary = block.querySelector('[data-role="primary"]');
+        const secondary = block.querySelector('[data-role="secondary"]');
+        if (primary) primary.value = parsed.primary;
+        if (secondary) secondary.value = parsed.secondary;
+        if (expenseExtraNote) expenseExtraNote.value = parsed.extra;
+    }
+
+    function composeExpenseDescription() {
+        if (!descriptionInput) return;
+        const expense = typeInput.value === 'expense';
+        const production = isProduction();
+        if (!expense || production) return;
+
+        const block = activeExpenseFieldBlock();
+        if (!block) return;
+
+        const primary = (block.querySelector('[data-role="primary"]')?.value || '').trim();
+        const secondary = (block.querySelector('[data-role="secondary"]')?.value || '').trim();
+        const extra = (expenseExtraNote?.value || '').trim();
+
+        const parts = [];
+        if (primary) parts.push(primary);
+        if (secondary) parts.push(secondary);
+        if (extra) parts.push(extra);
+        descriptionInput.value = parts.join(' | ');
+    }
+
+    function payrollRows() {
+        return payrollRowsBody ? Array.from(payrollRowsBody.querySelectorAll('.payroll-row')) : [];
+    }
+
+    function setPayrollAmountState(isPayroll) {
+        if (!amountInput || !amountField) return;
+        if (isPayroll) {
+            amountInput.readOnly = true;
+            amountInput.required = false;
+            amountInput.min = '0';
+            amountInput.classList.add('bg-light');
+            amountInput.placeholder = 'Otomatis dari daftar gaji';
+            if (amountHint) amountHint.textContent = 'Total dihitung otomatis dari nominal gaji tiap karyawan.';
+        } else {
+            amountInput.readOnly = false;
+            amountInput.required = true;
+            amountInput.min = '1';
+            amountInput.classList.remove('bg-light');
+            amountInput.placeholder = 'Contoh: 250000';
+        }
+    }
+
+    function renumberPayrollRows() {
+        payrollRows().forEach(function (row, i) {
+            row.dataset.index = String(i);
+            row.querySelectorAll('[data-field]').forEach(function (el) {
+                const field = el.getAttribute('data-field');
+                el.name = 'items[' + i + '][' + field + ']';
+            });
+        });
+    }
+
+    function updatePayrollTotal() {
+        const rows = payrollRows();
+        let total = 0;
+        let count = 0;
+        rows.forEach(function (row) {
+            const name = (row.querySelector('[data-field="name"]')?.value || '').trim();
+            const amount = parseInt(row.querySelector('[data-field="unit_price"]')?.value || '0', 10) || 0;
+            const roleSelect = row.querySelector('.payroll-role-select');
+            const roleOther = row.querySelector('.payroll-role-other');
+            const unitHidden = row.querySelector('[data-field="unit"]');
+            let role = roleSelect ? roleSelect.value : 'Karyawan';
+            if (role === 'Lainnya' && roleOther) {
+                const custom = roleOther.value.trim();
+                role = custom ? custom : 'Lainnya';
+            }
+            if (unitHidden) unitHidden.value = role || 'Karyawan';
+            const qtyHidden = row.querySelector('[data-field="quantity"]');
+            if (qtyHidden) qtyHidden.value = '1';
+
+            if (name) count++;
+            if (amount > 0) total += amount;
+        });
+
+        if (payrollTotalLabel) payrollTotalLabel.textContent = rupiah(total);
+        if (payrollCountLabel) payrollCountLabel.textContent = count + ' karyawan';
+        if (payrollEmptyHint) payrollEmptyHint.classList.toggle('d-none', rows.length > 0);
+
+        // set hidden/real amount input as total
+        if (amountInput) {
+            amountInput.value = total > 0 ? String(total) : '';
+        }
+        // compose description
+        composePayrollDescription();
+        return { total: total, count: count };
+    }
+
+    function composePayrollDescription() {
+        if (!descriptionInput) return;
+        if (!(typeInput.value === 'expense' && selectedCategoryName() === 'Gaji Karyawan' && !isProduction())) return;
+        const rows = payrollRows();
+        const parts = [];
+        rows.forEach(function (row) {
+            const name = (row.querySelector('[data-field="name"]')?.value || '').trim();
+            const amount = parseInt(row.querySelector('[data-field="unit_price"]')?.value || '0', 10) || 0;
+            const roleSelect = row.querySelector('.payroll-role-select');
+            const roleOther = row.querySelector('.payroll-role-other');
+            let role = roleSelect ? roleSelect.value : '';
+            if (role === 'Lainnya' && roleOther && roleOther.value.trim()) role = roleOther.value.trim();
+            if (name) {
+                let label = name;
+                if (role) label += ' (' + role + ')';
+                if (amount > 0) label += ' ' + rupiah(amount);
+                parts.push(label);
+            }
+        });
+        const summary = parts.length ? ('Gaji: ' + parts.join(', ')) : '';
+        descriptionInput.value = summary.length > 240 ? summary.slice(0, 237) + '...' : summary;
+    }
+
+    function addPayrollRow(data) {
+        if (!payrollRowsBody) return;
+        const idx = payrollRows().length;
+        const name = data?.name || '';
+        const unit = data?.unit || 'Karyawan';
+        const amount = data?.unit_price ?? '';
+        const presetRoles = ['Chef','Kasir','Waiters','Admin','Produksi'];
+        const isPreset = presetRoles.includes(unit);
+        const roleValue = isPreset ? unit : (unit ? 'Lainnya' : '');
+        const otherValue = (!isPreset && unit && unit !== 'Karyawan') ? unit : '';
+
+        const tr = document.createElement('tr');
+        tr.className = 'payroll-row';
+        tr.dataset.index = String(idx);
+        tr.innerHTML = `
+            <td data-label="Nama Karyawan">
+                <input type="text" class="form-control form-control-sm payroll-name" data-field="name" name="items[${idx}][name]" placeholder="Nama karyawan" value="${escapeHtml(name)}">
+            </td>
+            <td data-label="Posisi/Jabatan">
+                <select class="form-select form-select-sm payroll-role-select">
+                    <option value="">Pilih posisi</option>
+                    <option value="Chef">Chef</option>
+                    <option value="Kasir">Kasir</option>
+                    <option value="Waiters">Waiters</option>
+                    <option value="Admin">Admin</option>
+                    <option value="Produksi">Produksi</option>
+                    <option value="Lainnya">Lainnya</option>
+                </select>
+                <input type="text" class="form-control form-control-sm payroll-role-other mt-2 ${roleValue === 'Lainnya' ? '' : 'd-none'}" placeholder="Tulis posisi/jabatan">
+                <input type="hidden" data-field="unit" name="items[${idx}][unit]" value="${escapeHtml(unit || 'Karyawan')}">
+                <input type="hidden" data-field="quantity" name="items[${idx}][quantity]" value="1">
+            </td>
+            <td data-label="Nominal Gaji (Rp)">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">Rp</span>
+                    <input type="number" min="1" step="1" class="form-control payroll-amount" data-field="unit_price" name="items[${idx}][unit_price]" placeholder="0" value="${amount !== '' ? String(amount) : ''}">
+                </div>
+            </td>
+            <td class="text-end td-action">
+                <button type="button" class="btn btn-outline-danger btn-sm payroll-remove" title="Hapus"><i class="bi bi-trash"></i></button>
+            </td>
+        `;
+        payrollRowsBody.appendChild(tr);
+
+        const roleSelect = tr.querySelector('.payroll-role-select');
+        const roleOther = tr.querySelector('.payroll-role-other');
+        if (roleSelect) roleSelect.value = roleValue;
+        if (roleOther) roleOther.value = otherValue;
+
+        function onRoleChange() {
+            const v = roleSelect.value;
+            roleOther.classList.toggle('d-none', v !== 'Lainnya');
+            if (v !== 'Lainnya') roleOther.value = '';
+            updatePayrollTotal();
+            updateSummary();
+        }
+        roleSelect.addEventListener('change', onRoleChange);
+        roleOther.addEventListener('input', function () { updatePayrollTotal(); updateSummary(); });
+
+        tr.querySelectorAll('.payroll-name, .payroll-amount').forEach(function (el) {
+            el.addEventListener('input', function () { updatePayrollTotal(); updateSummary(); });
+        });
+        tr.querySelector('.payroll-remove').addEventListener('click', function () {
+            tr.remove();
+            renumberPayrollRows();
+            updatePayrollTotal();
+            updateSummary();
+        });
+
+        renumberPayrollRows();
+        updatePayrollTotal();
+    }
+
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function clearPayrollRows() {
+        if (payrollRowsBody) payrollRowsBody.innerHTML = '';
+        updatePayrollTotal();
+    }
+
+    function initPayrollFromExisting() {
+        if (!payrollRowsBody) return;
+        // Only for Gaji Karyawan category (edit/create old value)
+        const isPayroll = (typeInput.value === 'expense' && selectedCategoryName() === 'Gaji Karyawan' && !isProduction());
+        payrollRowsBody.innerHTML = '';
+        if (!isPayroll) return;
+
+        const existing = @json($existingItems ?? []);
+        // For payroll edit: existing items represent employees (name, unit=role, quantity=1, unit_price=salary)
+        if (Array.isArray(existing) && existing.length > 0) {
+            existing.forEach(function (it) {
+                addPayrollRow({
+                    name: it.name || '',
+                    unit: it.unit || 'Karyawan',
+                    unit_price: it.unit_price || 0,
+                    quantity: 1
+                });
+            });
+        } else {
+            addPayrollRow();
+        }
+        updatePayrollTotal();
+    }
+
+    function syncExpenseCategoryFields() {
+        if (!expenseCategoryFields) return;
+        const expense = typeInput.value === 'expense';
+        const production = isProduction();
+        const name = selectedCategoryName();
+        const show = expense && !production && !!name;
+        const isPayroll = (expense && !production && name === 'Gaji Karyawan');
+
+        // reset all blocks first: only active category block will be shown
+        expenseCategoryFields.querySelectorAll('.tx-cat-fields').forEach(function (el) {
+            el.classList.remove('is-active');
+            el.querySelectorAll('.tx-dyn').forEach(function (inp) {
+                inp.required = false;
+                inp.disabled = true; // prevent hidden fields from being submitted/validated
+            });
+        });
+
+        expenseCategoryFields.style.display = show ? '' : 'none';
+
+        // Hide original description for non-production expense (dynamic fields compose description).
+        // Show it only for income AFTER category is selected.
+        const descNode = descriptionFieldWrapper || document.getElementById('descriptionField');
+        const showIncomeDesc = (!expense && !!name);
+        if (descNode) descNode.style.display = showIncomeDesc ? '' : 'none';
+        if (descriptionInput) {
+            descriptionInput.readOnly = (expense && !production);
+            descriptionInput.required = false;
+            descriptionInput.disabled = !showIncomeDesc;
+        }
+
+        // Payroll-specific amount state
+        setPayrollAmountState(isPayroll);
+
+        // Disable payroll inputs when not payroll
+        if (payrollRowsBody) {
+            payrollRowsBody.querySelectorAll('input, select, textarea, button').forEach(function (el) {
+                el.disabled = !isPayroll;
+            });
+        }
+        if (addPayrollRowBtn) addPayrollRowBtn.disabled = !isPayroll;
+
+        if (!show) {
+            if (expenseExtraNoteWrap) expenseExtraNoteWrap.classList.add('d-none');
+            if (expenseExtraNote) { expenseExtraNote.disabled = true; }
+            return;
+        }
+
+        const config = getExpenseConfig(name);
+        const block = expenseCategoryFields.querySelector('.tx-cat-fields[data-cat="' + CSS.escape(name) + '"]')
+            || expenseCategoryFields.querySelector('.tx-cat-fields[data-cat="__default"]');
+
+        if (block) {
+            block.classList.add('is-active');
+            block.querySelectorAll('.tx-dyn').forEach(function (inp) { inp.disabled = false; });
+            const primary = block.querySelector('[data-role="primary"]');
+            if (primary) primary.required = true;
+        }
+
+        if (expenseDynamicIcon) expenseDynamicIcon.className = 'bi ' + (config.icon || 'bi-receipt');
+        if (expenseDynamicTitle) expenseDynamicTitle.textContent = config.title || 'Detail Pengeluaran';
+        if (expenseDynamicSubtitle) expenseDynamicSubtitle.textContent = config.subtitle || 'Isi informasi pengeluaran dengan jelas.';
+        if (expenseDynamicBadge) expenseDynamicBadge.textContent = name || 'Pengeluaran';
+
+        // Extra note not needed for payroll (keep UI clean)
+        const showExtra = !isPayroll;
+        if (expenseExtraNoteWrap) expenseExtraNoteWrap.classList.toggle('d-none', !showExtra);
+        if (expenseExtraNote) {
+            expenseExtraNote.disabled = !showExtra;
+            expenseExtraNote.placeholder = config.extraLabel ? (config.extraLabel + ' (opsional)') : 'Catatan tambahan (opsional)';
+        }
+
+        // Update amount label/hint to match category
+        if (amountLabel && amountHint) {
+            amountLabel.innerHTML = (config.amountLabel || 'Total Biaya (Rp)') + ' <span class="text-danger">*</span>';
+            amountHint.textContent = config.amountHint || 'Isi total uang yang dikeluarkan.';
+        }
+
+        // When payroll active, ensure at least one row exists and totals synced
+        if (isPayroll) {
+            if (payrollRows().length === 0) addPayrollRow();
+            updatePayrollTotal();
+        }
+    }
+
     function updateAmountLabel() {
         if (!amountLabel || !amountHint) return;
 
@@ -1400,35 +2144,41 @@ document.addEventListener('DOMContentLoaded', function () {
         if (typeInput.value !== 'expense') {
             amountLabel.innerHTML = 'Jumlah Pemasukan (Rp) <span class="text-danger">*</span>';
             amountHint.textContent = 'Isi total uang yang diterima.';
-        } else if (name === 'Kemasan') {
-            amountLabel.innerHTML = 'Total Biaya Kemasan (Rp) <span class="text-danger">*</span>';
-            amountHint.textContent = 'Isi total uang yang dikeluarkan untuk kemasan.';
-        } else {
+            return;
+        }
+
+        if (isProduction()) {
             amountLabel.innerHTML = 'Total Biaya (Rp) <span class="text-danger">*</span>';
             amountHint.textContent = 'Isi total uang yang dikeluarkan.';
+            return;
         }
+
+        const config = getExpenseConfig(name);
+        amountLabel.innerHTML = (config.amountLabel || 'Total Biaya (Rp)') + ' <span class="text-danger">*</span>';
+        amountHint.textContent = config.amountHint || 'Isi total uang yang dikeluarkan.';
     }
 
     function syncProductInfo() {
-        const production = isProduction();
         const productName = productNameInput ? productNameInput.value.trim() : '';
-        const productCategory = productCategorySelect ? productCategorySelect.value : '';
 
         if (hppProductTitle) {
             hppProductTitle.textContent = productName || 'HPP per Produk';
         }
 
         if (hppProductMeta) {
-            const bits = [];
-            if (productName) bits.push(productName);
-            if (productCategory) bits.push(productCategory);
-            hppProductMeta.textContent = bits.length ? bits.join(' · ') : 'Belum ada produk dipilih';
+            hppProductMeta.textContent = productName || 'Belum ada produk dipilih';
         }
     }
 
     function syncMode() {
         const expense = typeInput.value === 'expense';
         const production = isProduction();
+        const hasCategory = !!selectedCategoryName();
+
+        // Kategori tetap tampil sejak awal. Detail form baru muncul setelah kategori dipilih.
+        if (categorySection) categorySection.style.display = '';
+        if (categorySelectPrompt) categorySelectPrompt.style.display = hasCategory ? 'none' : '';
+        if (quickPresetGroup) quickPresetGroup.style.display = expense ? '' : 'none';
 
         // Total biaya produksi dihitung dari rincian, jadi input nominal manual
         // dan keterangan dilepas sepenuhnya dari DOM pada alur ini.
@@ -1439,27 +2189,49 @@ document.addEventListener('DOMContentLoaded', function () {
             mountRegularFields();
         }
 
-        expenseWrapper.style.display = expense ? '' : 'none';
-        if (quickPresetGroup) quickPresetGroup.style.display = expense ? '' : 'none';
+        // Sembunyikan field detail sampai kategori dipilih (tampilan awal bersih)
+        const showAmount = !production && hasCategory;
+        if (amountMount) amountMount.style.display = showAmount ? '' : 'none';
+        if (amountField) amountField.style.display = showAmount ? '' : 'none';
+        if (amountInput) {
+            amountInput.disabled = !showAmount;
+            // required is handled by payroll/non-payroll logic below
+            amountInput.required = showAmount && !(expense && !production && selectedCategoryName() === 'Gaji Karyawan');
+        }
+        if (dateField) dateField.style.display = hasCategory ? '' : 'none';
+        if (dateInput) {
+            dateInput.disabled = !hasCategory;
+            dateInput.required = !!hasCategory;
+        }
+        if (summarySection) summarySection.style.display = hasCategory ? '' : 'none';
+        // Tombol aksi tetap tampil; field yang wajib baru aktif setelah kategori dipilih.
 
-        productFields.style.display = production ? '' : 'none';
-        productionSummary.classList.toggle('d-none', !production);
-        detailsToggleWrapper.classList.toggle('d-none', production);
-        detailsOptionalBadge.classList.toggle('d-none', production);
+        // PENTING: Section "Rincian Bahan / Pos" HANYA untuk kategori Bahan Baku.
+        if (expenseWrapper) expenseWrapper.style.display = production ? '' : 'none';
 
-        categoryLabel.textContent = expense ? 'Kategori Pengeluaran' : 'Kategori Pemasukan';
+        // Non-aktifkan input rincian saat section disembunyikan agar tidak terkirim/tervalidasi.
+        itemRows().forEach(function (row) {
+            row.querySelectorAll('input, select, textarea, button').forEach(function (el) {
+                if (el.classList.contains('remove-item')) {
+                    el.disabled = !production;
+                    return;
+                }
+                el.disabled = !production;
+            });
+        });
 
-        detailsSectionTitle.textContent = production ? 'Rincian Bahan' : 'Rincian Bahan / Pos';
-        detailsSectionSubtitle.textContent = production
-            ? 'Masukkan bahan yang dibeli. Total biaya bahan menjadi HPP produk.'
-            : 'Tambahkan bahan bila ingin laporan lebih rinci. Tanpa rincian pun transaksi tetap bisa disimpan.';
-        tableTitle.textContent = production ? 'Bahan Baku Produk' : 'Bahan / Pos Belanja';
-        tableSubtitle.textContent = production
-            ? 'Pilih bahan tersedia atau ketik bahan baru.'
-            : 'Subtotal dan total rincian dihitung otomatis.';
-        emptyHintText.textContent = production
-            ? 'Belum ada bahan. Klik Tambah Bahan untuk mulai menghitung HPP.'
-            : 'Belum ada rincian. Tidak apa-apa — total di atas sudah cukup.';
+        if (productFields) productFields.style.display = production ? '' : 'none';
+        if (productionSummary) productionSummary.classList.toggle('d-none', !production);
+        if (detailsToggleWrapper) detailsToggleWrapper.classList.toggle('d-none', !production ? true : false);
+        if (detailsOptionalBadge) detailsOptionalBadge.classList.add('d-none'); // section hanya untuk Bahan Baku
+
+        if (categoryLabel) categoryLabel.textContent = expense ? 'Kategori Pengeluaran' : 'Kategori Pemasukan';
+
+        if (detailsSectionTitle) detailsSectionTitle.textContent = 'Rincian Bahan';
+        if (detailsSectionSubtitle) detailsSectionSubtitle.textContent = 'Masukkan bahan yang dibeli. Total biaya bahan menjadi HPP produk.';
+        if (tableTitle) tableTitle.textContent = 'Bahan Baku Produk';
+        if (tableSubtitle) tableSubtitle.textContent = 'Pilih bahan tersedia atau ketik bahan baru.';
+        if (emptyHintText) emptyHintText.textContent = 'Belum ada bahan. Klik Tambah Bahan untuk mulai menghitung HPP.';
 
         if (production && detailsCollapse && wasProduction !== true) {
             detailsCollapse.show();
@@ -1467,7 +2239,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
         wasProduction = production;
         syncProductInfo();
+        syncExpenseCategoryFields();
         updateAmountLabel();
+
+        // Re-apply payroll amount state after updateAmountLabel
+        if (expense && !production && selectedCategoryName() === 'Gaji Karyawan') {
+            setPayrollAmountState(true);
+        }
         recalcItems();
     }
 
@@ -1503,9 +2281,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const production = isProduction();
         const name = selectedCategoryName();
         const productName = productNameInput ? productNameInput.value.trim() : '';
-        const productCategory = productCategorySelect ? productCategorySelect.value : '';
 
-        summaryText.textContent = (expense ? 'Pengeluaran' : 'Pemasukan') + ' · ' + (name || 'Belum pilih kategori');
+        summaryText.textContent = (expense ? 'Pengeluaran' : 'Pemasukan') + ' Â· ' + (name || 'Belum pilih kategori');
         summaryType.textContent = expense ? 'Pengeluaran' : 'Pemasukan';
 
         if (dateInput.value) {
@@ -1515,28 +2292,49 @@ document.addEventListener('DOMContentLoaded', function () {
             summaryDate.textContent = 'Tanggal: -';
         }
 
-        // Pada alur produksi, ringkasan memakai total rincian bahan — bukan
+        // Pada alur produksi, ringkasan memakai total rincian bahan â€” bukan
         // nilai input nominal manual yang memang tidak ada di form.
         summaryAmount.textContent = rupiah(production ? total : (amountInput ? amountInput.value : 0));
 
-        if (!expense) {
+                if (!expense) {
             summaryDetails.textContent = 'Rincian bahan hanya untuk pengeluaran';
-            summaryItemCount.textContent = '—';
+            summaryItemCount.textContent = '?';
             return;
         }
 
-        const productBits = [];
-        if (productName) productBits.push(productName);
-        if (productCategory) productBits.push(productCategory);
-        const productText = production && productBits.length
-            ? 'Produk: ' + productBits.join(' · ') + ' · '
-            : '';
+        // Section rincian disembunyikan total untuk semua kategori selain Bahan Baku.
+        if (!production) {
+            if (name === 'Gaji Karyawan') {
+                const rows = payrollRows();
+                const names = [];
+                rows.forEach(function (row) {
+                    const n = (row.querySelector('[data-field="name"]')?.value || '').trim();
+                    const amt = parseInt(row.querySelector('[data-field="unit_price"]')?.value || '0', 10) || 0;
+                    const roleSelect = row.querySelector('.payroll-role-select');
+                    const roleOther = row.querySelector('.payroll-role-other');
+                    let role = roleSelect ? roleSelect.value : '';
+                    if (role === 'Lainnya' && roleOther && roleOther.value.trim()) role = roleOther.value.trim();
+                    if (n) names.push(n + (role ? ' (' + role + ')' : '') + (amt > 0 ? ' - ' + rupiah(amt) : ''));
+                });
+                summaryDetails.textContent = names.length ? ('Karyawan: ' + names.join('; ')) : 'Belum ada data karyawan';
+                summaryItemCount.textContent = names.length + ' karyawan';
+                // ensure amount reflects payroll total
+                const pr = updatePayrollTotal();
+                summaryAmount.textContent = rupiah(pr.total);
+                return;
+            }
+            summaryDetails.textContent = name ? ('Kategori: ' + name) : 'Pilih kategori pengeluaran';
+            summaryItemCount.textContent = '?';
+            return;
+        }
+
+        const productText = productName ? ('Produk: ' + productName + ' ? ') : '';
 
         if (count > 0) {
             summaryDetails.textContent = productText + count + ' bahan terisi, total ' + rupiah(total);
             summaryItemCount.textContent = count + ' bahan';
         } else {
-            summaryDetails.textContent = productText + 'Tanpa rincian bahan';
+            summaryDetails.textContent = productText + 'Belum ada rincian bahan';
             summaryItemCount.textContent = '0 bahan';
         }
     }
@@ -1644,6 +2442,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function switchType(newType) {
+        const prev = typeInput.value;
         typeInput.value = newType;
 
         typeButtons.forEach(function (btn) {
@@ -1652,10 +2451,20 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
 
+        // Kategori tetap tampil; pastikan section terlihat.
+
+        if (prev !== newType) {
+            clearDynamicFieldValues();
+            if (descriptionInput) descriptionInput.value = '';
+            if (amountInput) amountInput.value = '';
+        }
+
         filterCategories(newType);
         amountAutoFilled = false;
         wasProduction = null;
         syncMode();
+        const r = computeItems();
+        updateSummary(r.total, r.count);
     }
 
     typeButtons.forEach(function (btn) {
@@ -1665,37 +2474,90 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.getElementById('addExpenseItemBtn').addEventListener('click', addRow);
-
-    categorySelect.addEventListener('change', function () {
-        wasProduction = null;
-        syncMode();
-        updateSummary();
-    });
-
-    if (productCategorySelect) {
-        productCategorySelect.addEventListener('change', function () {
-            syncProductInfo();
+    if (addPayrollRowBtn) {
+        addPayrollRowBtn.addEventListener('click', function () {
+            addPayrollRow();
+            updatePayrollTotal();
             updateSummary();
         });
     }
+
+    categorySelect.addEventListener('change', function () {
+        // reset dynamic values when category changes to avoid mixing categories
+        clearDynamicFieldValues();
+        if (descriptionInput) descriptionInput.value = '';
+        wasProduction = null;
+        syncMode();
+        if (selectedCategoryName() === 'Gaji Karyawan' && typeInput.value === 'expense' && !isProduction()) {
+            // start with one empty row
+            if (payrollRows().length === 0) addPayrollRow();
+            updatePayrollTotal();
+            composePayrollDescription();
+        } else {
+            composeExpenseDescription();
+        }
+        const r = computeItems();
+        updateSummary(r.total, r.count);
+    });
 
     if (productNameInput) {
         productNameInput.addEventListener('input', function () {
             syncProductInfo();
-            updateSummary();
+            const r = computeItems();
+            updateSummary(r.total, r.count);
         });
     }
 
-    if (amountInput) {
+    function bindAmountInput() {
+        if (!amountInput || amountInput.dataset.bound === '1') return;
+        amountInput.dataset.bound = '1';
         amountInput.addEventListener('input', function () {
             amountAutoFilled = false;
-            updateSummary();
+            const r = computeItems();
+            updateSummary(r.total, r.count);
+        });
+    }
+    bindAmountInput();
+
+    if (dateInput) {
+        dateInput.addEventListener('change', function () {
+            const r = computeItems();
+            updateSummary(r.total, r.count);
         });
     }
 
-    dateInput.addEventListener('change', function () {
-        updateSummary();
-    });
+    // Dynamic expense fields -> compose description
+    if (expenseCategoryFields) {
+        expenseCategoryFields.querySelectorAll('.tx-dyn').forEach(function (el) {
+            el.addEventListener('input', function () {
+                composeExpenseDescription();
+                const r = computeItems();
+                updateSummary(r.total, r.count);
+            });
+        });
+    }
+    if (expenseExtraNote) {
+        expenseExtraNote.addEventListener('input', function () {
+            composeExpenseDescription();
+            const r = computeItems();
+            updateSummary(r.total, r.count);
+        });
+    }
+
+    // Ensure description is composed before submit (source of truth for non-production expense)
+    if (form) {
+        form.addEventListener('submit', function () {
+            if (typeInput.value === 'expense' && !isProduction()) {
+                const name = selectedCategoryName();
+                if (name === 'Gaji Karyawan') {
+                    updatePayrollTotal(); // sets amountInput value
+                    composePayrollDescription();
+                } else {
+                    composeExpenseDescription();
+                }
+            }
+        });
+    }
 
     if (quickPresetGroup) {
         document.querySelectorAll('.tx-preset').forEach(function (btn) {
@@ -1755,6 +2617,19 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     syncMode();
+    // Prefill dynamic fields for existing non-production expense (edit mode)
+    if (typeInput.value === 'expense' && !isProduction()) {
+        if (selectedCategoryName() === 'Gaji Karyawan') {
+            initPayrollFromExisting();
+            updatePayrollTotal();
+        } else {
+            prefillExpenseDynamicFields();
+            composeExpenseDescription();
+        }
+    }
+    const _r = computeItems();
+    updateSummary(_r.total, _r.count);
 });
 </script>
 @endpush
+
